@@ -56,8 +56,7 @@ impl WellknownSymbols {
     }
 
     fn string(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "string")
-        else {
+        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "str") else {
             return;
         };
 
