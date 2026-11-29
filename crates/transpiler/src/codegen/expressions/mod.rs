@@ -1,5 +1,6 @@
 mod binary;
 mod block;
+mod call;
 mod dom;
 mod ifs;
 mod unary;
@@ -99,37 +100,6 @@ impl CodeGenerator<'_, '_> {
             span: DUMMY_SP,
             value: b.value,
         })
-    }
-
-    pub fn handle_call(&mut self, node: ir::CallExpression) -> ExpressionResult {
-        let should_clone = self.call_ownership(&node) == OwnershipAction::Clone;
-        let mut callee_result = self.handle_expression(*node.callee);
-        let args_results = node
-            .args
-            .into_iter()
-            .map(|a| self.handle_expression(a))
-            .collect::<Vec<_>>();
-        let (prelim_stmts, args) = self.extract_necessary(args_results);
-        if !prelim_stmts.is_empty() {
-            callee_result = self.to_extracted(callee_result);
-        }
-        let prelim_stmts = vec![callee_result.prelim_stmts, prelim_stmts].concat();
-        let callee = callee_result.expr;
-
-        let mut expr = swc::Expr::Call(swc::CallExpr {
-            callee: swc::Callee::Expr(Box::new(callee)),
-            args: args.into_iter().map(Into::into).collect(),
-            ..Default::default()
-        });
-        if should_clone {
-            expr = swc::Expr::Member(swc::MemberExpr {
-                span: DUMMY_SP,
-                obj: Box::new(expr),
-                prop: swc::MemberProp::Ident(ident_from_str("$clone").into()),
-            });
-        }
-
-        ExpressionResult { prelim_stmts, expr }
     }
 
     pub fn handle_float_literal(&mut self, node: ir::FloatLiteral) -> swc::Expr {
