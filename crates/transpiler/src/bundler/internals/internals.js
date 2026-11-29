@@ -91,6 +91,58 @@ export class Result {
 	}
 }
 
+export class Json {
+	constructor(data) {
+		this.data = data;
+	}
+
+	static parse(src) {
+		try {
+			const data = JSON.parse(src);
+			return Result.Ok(new Json(data))
+		} catch (e) {
+			return Result.Error(String(e))
+		}
+	}
+
+	asBool() {
+		return typeof this.data === "boolean" ? Option.Some(this.data) : Option.None();
+	}
+
+	asInt() {
+		return Number.isInteger(this.data) ? Option.Some(this.data) : Option.None();
+	}
+
+	asFloat() {
+		return typeof this.data === "number" ? Option.Some(this.data) : Option.None();
+	}
+
+	asStr() {
+		return typeof this.data === "string" ? Option.Some(this.data) : Option.None();
+	}
+
+	asArray() {
+		if (!Array.isArray(this.data)) return Option.None();
+		const data = this.data.map((value) => new Json(value));
+		return Option.Some(data);
+	}
+
+	asObject() {
+		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
+		return isObject ? Option.Some(new JsonObject(this.data)) : Option.None;
+	}
+}
+
+export class JsonObject {
+	constructor(object) {
+		this.object = object;
+	}
+
+	get(field) {
+		return this.object.hasOwnProperty(field) ? Option.Some(this.object.field) : Option.None();
+	}
+}
+
 /**
  * Get the cloned value of given item.
  * @template T
