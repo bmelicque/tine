@@ -119,7 +119,25 @@ impl TypeChecker {
 
         let receiver_type = self.visit_named_type(host);
 
+        if let Err(kind) = self.check_host_concreteness(receiver_type) {
+            self.error(kind, loc);
+        }
+
         Some((symbol, receiver_type))
+    }
+    fn check_host_concreteness(
+        &mut self,
+        receiver_type: types::TypeId,
+    ) -> Result<(), DiagnosticKind> {
+        let (_, subs) = self.unwrap_type(receiver_type);
+        let subs = subs.table();
+        let has_concrete = subs.iter().any(|(_, &ty)| !self.is_param_like(ty));
+        let has_param_like = subs.iter().any(|(_, &ty)| self.is_param_like(ty));
+        if has_concrete && has_param_like {
+            Err(DiagnosticKind::MixedConcreteAndGenericTypeArgs)
+        } else {
+            Ok(())
+        }
     }
 
     /// If the actual type is a concrete instance of the host's symbol type,
