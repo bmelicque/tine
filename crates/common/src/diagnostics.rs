@@ -54,6 +54,9 @@ pub enum DiagnosticKind {
     DuplicateIdentifier {
         name: String,
     },
+    DuplicateMethodGeneric {
+        name: String,
+    },
     DuplicateMethodName {
         name: String,
     },
@@ -206,6 +209,9 @@ impl Display for DiagnosticKind {
             }
             Self::DuplicateIdentifier { name } => {
                 write!(f, "duplicate identifier: `{}`", name)
+            }
+            Self::DuplicateMethodGeneric { name } => {
+                write!(f, "a method with the name `{}` already exists on a generic implemetation of this type", name)
             }
             Self::DuplicateMethodName { name } => {
                 write!(f, "duplicate method: `{}`", name)

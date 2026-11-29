@@ -74,19 +74,21 @@ impl TypeChecker {
         let Some((host, actual_type)) = self.visit_impl_host(node.implemented_type) else {
             return vec![];
         };
-        let mut tc = self.with_this(actual_type);
+        let mut self_ = self.with_this(actual_type);
 
-        let substitutions = tc.get_host_substitutions(host, actual_type);
+        let substitutions = self_.get_host_substitutions(host, actual_type);
 
         let Some(body) = node.body else {
             return vec![];
         };
 
-        let methods = tc.infer_method_symbols(&body.items, host, substitutions.table());
-        tc.symbol_methods_mut(host)
+        let methods = self_.infer_method_symbols(&body.items, host, substitutions.table());
+        self_
+            .symbol_methods_mut(host)
             .extend(methods.values().copied());
 
-        tc.visit_methods(&body.items, methods)
+        self_
+            .visit_methods(&body.items, methods)
             .into_iter()
             .map(Into::into)
             .collect()
@@ -186,16 +188,9 @@ impl TypeChecker {
             params: param_types,
             return_type,
         });
-        let duplicated = self
-            .symbols
-            .find::<MethodSymbolId, _>(|s| {
-                s.name == name && s.owner == owner && &s.owner_args == owner_args
-            })
-            .is_some();
-        if duplicated {
-            let kind = DiagnosticKind::DuplicateMethodName { name: name.clone() };
-            self.error(kind, ident.loc);
-        }
+
+        self.check_method_duplication(&name, owner, owner_args, ident.loc);
+
         Some(self.insert(MethodSymbol {
             name,
             public: node.public,
@@ -221,6 +216,54 @@ impl TypeChecker {
         return_type
             .as_ref()
             .map_or(TypeStore::UNIT, |t| self.visit_type(t.clone()))
+    }
+
+    fn check_method_duplication(
+        &mut self,
+        name: &str,
+        owner: TypeSymbolId,
+        owner_args: &SubstitutionTable,
+        loc: Location,
+    ) {
+        let candidates = self
+            .symbols
+            .iter::<MethodSymbolId>()
+            .filter(|m| m.name == name && m.owner == owner)
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
+            return;
+        }
+
+        let duplicated_signature = candidates
+            .iter()
+            .find(|m| &m.owner_args == owner_args)
+            .is_some();
+        if duplicated_signature {
+            let name = name.to_string();
+            let kind = DiagnosticKind::DuplicateMethodName { name };
+            self.error(kind, loc);
+            return;
+        }
+
+        let generic_exists = candidates
+            .iter()
+            .any(|c| self.has_constrained_params(&c.owner_args));
+        let generic_overlap = generic_exists && self.has_constrained_params(owner_args);
+        if generic_overlap {
+            let name = name.to_string();
+            let kind = DiagnosticKind::DuplicateMethodGeneric { name };
+            self.error(kind, loc);
+            return;
+        }
+    }
+    fn has_constrained_params(&self, table: &SubstitutionTable) -> bool {
+        table.iter().any(|(_, &t)| self.is_param_like(t))
+    }
+    fn is_param_like(&self, type_id: types::TypeId) -> bool {
+        use types::Type::*;
+        let (type_id, _) = self.unwrap_type(type_id);
+        let type_ = self.resolve(type_id);
+        matches!(type_, Param(_) | Placeholder(_) | Trait(_))
     }
 
     pub fn visit_methods(
