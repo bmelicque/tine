@@ -54,6 +54,9 @@ pub enum DiagnosticKind {
     DuplicateIdentifier {
         name: String,
     },
+    DuplicateMethodGeneric {
+        name: String,
+    },
     DuplicateMethodName {
         name: String,
     },
@@ -123,6 +126,7 @@ pub enum DiagnosticKind {
     MissingParams,
     MissingPattern,
     MissingType,
+    MixedConcreteAndGenericTypeArgs,
     MutatingMethodOnImmutable,
     NegativeTupleIndex,
     NonCalledMethod,
@@ -206,6 +210,9 @@ impl Display for DiagnosticKind {
             }
             Self::DuplicateIdentifier { name } => {
                 write!(f, "duplicate identifier: `{}`", name)
+            }
+            Self::DuplicateMethodGeneric { name } => {
+                write!(f, "a method with the name `{}` already exists on a generic implemetation of this type", name)
             }
             Self::DuplicateMethodName { name } => {
                 write!(f, "duplicate method: `{}`", name)
@@ -303,6 +310,7 @@ impl Display for DiagnosticKind {
             Self::MissingParams => write!(f, "expected function parameters"),
             Self::MissingPattern => write!(f, "expected pattern"),
             Self::MissingType => write!(f, "expected type"),
+            Self::MixedConcreteAndGenericTypeArgs => write!(f ,"mixed concrete type args with non-concrete types"),
             Self::MutatingMethodOnImmutable => write!(f, "invalid method call: this method is mutating but the object it was called from is immutable"),
             Self::NegativeTupleIndex => write!(f, "tuple index cannot be negative"),
             Self::NonCalledMethod => write!(f, "method is not called"),

@@ -111,6 +111,10 @@ impl Type {
         }
     }
 
+    pub fn is_param_like(&self) -> bool {
+        matches!(self, Type::Param(_) | Type::Placeholder(_) | Type::Trait(_))
+    }
+
     pub fn as_params(&self) -> Option<&[TypeParam]> {
         match self {
             Self::Enum(e) => Some(&e.params),
