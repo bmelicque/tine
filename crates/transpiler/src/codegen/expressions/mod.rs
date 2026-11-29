@@ -175,19 +175,25 @@ impl CodeGenerator<'_, '_> {
         if let SymbolId::Variant(v) = node.symbol {
             return self.handle_variant_construct(v);
         }
-        let name = self.symbols.get_symbol(node.symbol).name();
+        let expr = self.symbol_to_expr(node.symbol);
         match self.identifier_ownership(&node) {
-            OwnershipAction::Borrow | OwnershipAction::Copy | OwnershipAction::Move => {
-                swc::Expr::Ident(ident_from_str(name))
-            }
+            OwnershipAction::Borrow | OwnershipAction::Copy | OwnershipAction::Move => expr,
             OwnershipAction::Clone => swc::Expr::Call(swc::CallExpr {
                 callee: swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
                     span: DUMMY_SP,
-                    obj: Box::new(ident_from_str(name).into()),
+                    obj: Box::new(expr),
                     prop: swc::MemberProp::Ident(ident_from_str("$clone").into()),
                 }))),
                 ..Default::default()
             }),
+        }
+    }
+
+    pub fn symbol_to_expr(&mut self, symbol: SymbolId) -> swc::Expr {
+        let name = self.symbols.get_symbol(symbol).name();
+        match self.is_from_std(symbol) {
+            true => member(ident_from_str("$").into(), name).into(),
+            false => swc::Expr::Ident(ident_from_str(name)),
         }
     }
 

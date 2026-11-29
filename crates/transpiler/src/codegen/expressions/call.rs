@@ -57,8 +57,8 @@ impl CodeGenerator<'_, '_> {
         let method = self.symbols.get(m);
         let method_name = &method.name;
         let type_ = method.owner;
-        let type_name = self.symbol_name(type_);
-        member(ident_from_str(type_name).into(), method_name).into()
+        let type_expr = self.symbol_to_expr(type_.into());
+        member(type_expr, method_name).into()
     }
 
     /// ```js
@@ -66,10 +66,10 @@ impl CodeGenerator<'_, '_> {
     /// ```
     fn handle_variant_callee(&mut self, v: VariantSymbolId) -> swc::Expr {
         let variant = self.symbols.get(v);
-        let enum_ = variant.owner;
-        let enum_name = self.symbol_name(enum_);
         let variant_name = &variant.name;
-        member(ident_from_str(enum_name).into(), variant_name).into()
+        let enum_ = variant.owner;
+        let enum_expr = self.symbol_to_expr(enum_.into());
+        member(enum_expr, variant_name).into()
     }
 
     fn handle_identifier_callee(&mut self, s: SymbolId) -> swc::Expr {
