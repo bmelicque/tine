@@ -139,7 +139,7 @@ export class JsonObject {
 	}
 
 	get(field) {
-		return this.object.hasOwnProperty(field) ? Option.Some(this.object.field) : Option.None();
+		return this.object.hasOwnProperty(field) ? Option.Some(new Json(this.object[field])) : Option.None();
 	}
 }
 
