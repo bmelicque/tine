@@ -81,16 +81,23 @@ impl CodeGenerator<'_, '_> {
     pub fn handle_method_definition(&mut self, node: ir::MethodDefinition) -> swc::Stmt {
         let method = self.symbols.get(node.name.1);
         let constructor = self.generate_constructor_name(method.owner.into(), &method.owner_args);
-        let left = member(member(constructor, "prototype").into(), &method.name).into();
+        let left = match self.is_static(&node) {
+            true => member(constructor, &method.name).into(),
+            false => member(member(constructor, "prototype").into(), &method.name).into(),
+        };
         let right = self.handle_function(node.params, node.body).into();
 
         swc::Stmt::Expr(swc::ExprStmt {
             span: DUMMY_SP,
             expr: Box::new(swc::Expr::Assign(swc::AssignExpr {
                 left,
-                right: right,
+                right,
                 ..Default::default()
             })),
         })
+    }
+
+    fn is_static(&mut self, def: &ir::MethodDefinition) -> bool {
+        self.symbols.get(def.name.1).is_static()
     }
 }
