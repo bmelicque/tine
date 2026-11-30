@@ -236,7 +236,7 @@ impl TypeChecker {
             return false;
         }
 
-        symbol.concreteness() == 0
+        self.concreteness(symbol) == 0
             || symbol.matches_substitutions(&SubstitutionTable::from(type_args))
     }
 }

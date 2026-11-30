@@ -59,11 +59,8 @@ impl Expander {
         let Some(meta) = &node.meta else {
             return vec![node.into()];
         };
-        let Some(name) = &node.name else {
-            return vec![node.into()];
-        };
 
-        let items = meta
+        let mut items = meta
             .into_iter()
             .filter_map(|m| Some((m.name.clone()?, m.args.clone())))
             .flat_map(|(n, args)| match n.as_str() {
@@ -73,30 +70,19 @@ impl Expander {
                     vec![]
                 }
             })
-            .collect();
-        let body = ImplementationBody {
-            loc: node.loc,
-            items,
-        };
+            .map(Into::into)
+            .collect::<Vec<Statement>>();
+        items.insert(0, node.into());
 
-        let implementation = Statement::Implementation(Implementation {
-            loc: node.loc,
-            implemented_type: Some(Identifier::new(name.text.clone(), name.loc).into()),
-            body: Some(body),
-        });
-
-        vec![node.into(), implementation]
+        items
     }
 
     fn expand_enum_def(&mut self, node: EnumDefinition) -> Vec<Statement> {
         let Some(meta) = &node.meta else {
             return vec![node.into()];
         };
-        let Some(name) = &node.name else {
-            return vec![node.into()];
-        };
 
-        let items = meta
+        let mut items = meta
             .into_iter()
             .filter_map(|m| Some((m.name.clone()?, m.args.clone())))
             .flat_map(|(n, args)| match n.as_str() {
@@ -106,18 +92,10 @@ impl Expander {
                     vec![]
                 }
             })
-            .collect();
-        let body = ImplementationBody {
-            loc: node.loc,
-            items,
-        };
+            .map(Into::into)
+            .collect::<Vec<_>>();
+        items.insert(0, node.into());
 
-        let implementation = Statement::Implementation(Implementation {
-            loc: node.loc,
-            implemented_type: Some(Identifier::new(name.text.clone(), name.loc).into()),
-            body: Some(body),
-        });
-
-        vec![node.into(), implementation]
+        items
     }
 }

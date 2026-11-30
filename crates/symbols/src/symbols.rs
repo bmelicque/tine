@@ -258,10 +258,6 @@ pub struct MethodSymbol {
     pub access: SymbolAccessManager,
 }
 impl MethodSymbol {
-    pub fn concreteness(&self) -> usize {
-        self.owner_args.len()
-    }
-
     pub fn matches_substitutions(&self, substitutions: &HashMap<TypeParam, TypeId>) -> bool {
         self.owner_args == *substitutions
     }

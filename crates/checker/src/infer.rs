@@ -80,8 +80,8 @@ impl TypeChecker {
         b: types::TypeId,
     ) -> Result<(), DiagnosticKind> {
         use types::Type::*;
-        let resolved_a = self.resolve(a);
-        let resolved_b = self.resolve(b);
+        let resolved_a = self.forward_type_ref(self.resolve(a));
+        let resolved_b = self.forward_type_ref(self.resolve(b));
         match (resolved_a, resolved_b) {
             (Placeholder(p), _) => self.add_placeholder_constraint(p, b),
             (_, Placeholder(p)) => self.add_placeholder_constraint(p, a),
@@ -102,6 +102,13 @@ impl TypeChecker {
                     right_name,
                 })
             }
+        }
+    }
+    fn forward_type_ref(&self, type_: types::Type) -> types::Type {
+        use types::*;
+        match type_ {
+            Type::Ref(TypeRef { inner, args }) if args.is_empty() => self.resolve(inner),
+            t => t,
         }
     }
     fn add_placeholder_constraint(

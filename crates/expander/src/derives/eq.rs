@@ -1,18 +1,32 @@
 use tine_ast::*;
 use tine_common::locations::Location;
 
-pub fn derive_struct(name: &str, body: &Option<Vec<StructItem>>, at: Location) -> MethodDefinition {
-    let default = BooleanLiteral::new(true, at).into();
-    let expr = body
+pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
+    let loc = at.zeroed();
+
+    let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
+
+    let default = BooleanLiteral::new(true, loc).into();
+    let expr = def
+        .body
         .as_ref()
         .unwrap_or(&vec![])
         .iter()
         .filter_map(|f| f.as_field())
         .filter_map(|f| f.name.as_ref())
-        .map(|name| field_eq_method_call(name.text.clone(), at))
-        .reduce(|lhs, rhs| BinaryExpression::and(lhs, rhs, at).into())
+        .map(|name| field_eq_method_call(name.text.clone(), loc))
+        .reduce(|lhs, rhs| BinaryExpression::and(lhs, rhs, loc).into())
         .unwrap_or(default);
-    method_definition(name, expr, at)
+    let method = method_definition(implemented_type.clone().into(), expr, loc);
+
+    Implementation {
+        loc,
+        implemented_type: Some(implemented_type),
+        body: Some(ImplementationBody {
+            loc,
+            items: vec![method],
+        }),
+    }
 }
 
 /// `.<name>.eq(other.<name>)`
@@ -37,18 +51,31 @@ fn field_eq_method_call(name: String, loc: Location) -> Expression {
     })
 }
 
-pub fn derive_enum(name: &str, body: &Option<Vec<EnumItem>>, at: Location) -> MethodDefinition {
+pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
+    let loc = at.zeroed();
+
+    let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
+
     let match_scrutinee = TupleExpression::from(vec![
-        Expression::Member(MemberExpression::this(at)),
-        Expression::Identifier(Identifier::new("other".to_string(), at)),
+        Expression::Member(MemberExpression::this(loc)),
+        Expression::Identifier(Identifier::new("other".to_string(), loc)),
     ]);
     let expr = Expression::Match(MatchExpression {
-        loc: at,
+        loc,
         scrutinee: Some(Box::new(match_scrutinee.into())),
-        arms: derive_match_arms(body, at),
+        arms: derive_match_arms(&def.items, loc),
     });
 
-    method_definition(name, expr, at)
+    let method = method_definition(implemented_type.clone().into(), expr, loc);
+
+    Implementation {
+        loc,
+        implemented_type: Some(implemented_type),
+        body: Some(ImplementationBody {
+            loc,
+            items: vec![method],
+        }),
+    }
 }
 
 fn derive_match_arms(body: &Option<Vec<EnumItem>>, loc: Location) -> Option<Vec<MatchArm>> {
@@ -131,7 +158,30 @@ fn ai_eq_bi(i: usize, loc: Location) -> Expression {
     })
 }
 
-fn method_definition(type_name: &str, expr: Expression, loc: Location) -> MethodDefinition {
+fn derive_implemented_type(
+    name: &Option<Identifier>,
+    params: &Option<Vec<Identifier>>,
+    loc: Location,
+) -> NamedType {
+    let name = name.as_ref().unwrap();
+    let args = derive_type_args(params, loc);
+    NamedType {
+        loc,
+        name: name.clone(),
+        args,
+    }
+}
+
+fn derive_type_args(params: &Option<Vec<Identifier>>, loc: Location) -> Option<Vec<Type>> {
+    params
+        .as_ref()?
+        .iter()
+        .map(|_| Identifier::new("Eq".into(), loc).into())
+        .collect::<Vec<_>>()
+        .into()
+}
+
+fn method_definition(type_: Type, expr: Expression, loc: Location) -> MethodDefinition {
     MethodDefinition {
         loc,
         docs: None,
@@ -142,17 +192,17 @@ fn method_definition(type_name: &str, expr: Expression, loc: Location) -> Method
         type_params: None,
         params: Some(FunctionParams {
             loc,
-            params: vec![other_param(type_name, loc)],
+            params: vec![other_param(type_, loc)],
         }),
         return_type: Some(Identifier::new("bool".to_string(), loc).into()),
         body: Some(Box::new(expr)),
     }
 }
 
-fn other_param(name: &str, at: Location) -> FunctionParam {
+fn other_param(type_: Type, at: Location) -> FunctionParam {
     FunctionParam {
         loc: at,
         name: Some(Identifier::new("other".to_string(), at)),
-        type_annotation: Some(Type::Named(Identifier::new(name.to_string(), at).into())),
+        type_annotation: Some(type_),
     }
 }

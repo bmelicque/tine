@@ -10,23 +10,19 @@ impl Expander {
     pub fn derive_struct(
         &mut self,
         callee: Identifier,
-        args: Option<Vec<Identifier>>,
+        derived_traits: Option<Vec<Identifier>>,
         node: &StructDefinition,
-    ) -> Vec<MethodDefinition> {
-        let name = match &node.name {
-            Some(name) => name.as_str(),
-            None => return vec![],
-        };
-        let body = &node.body;
-        let Some(args) = args else {
+    ) -> Vec<Implementation> {
+        let Some(traits) = derived_traits else {
             self.error(callee.loc, DiagnosticKind::MissingArguments);
             return vec![];
         };
 
-        args.into_iter()
+        traits
+            .into_iter()
             .filter_map(|arg| match arg.as_str() {
-                "Eq" => Some(eq::derive_struct(name, body, arg.loc)),
-                "Hash" => Some(hash::derive_struct(body, arg.loc)),
+                "Eq" => Some(eq::derive_struct(node, arg.loc)),
+                // "Hash" => Some(hash::derive_struct(body, arg.loc)),
                 _ => {
                     self.error(arg.loc, DiagnosticKind::UnknownDeriveArgument);
                     None
@@ -38,22 +34,19 @@ impl Expander {
     pub fn derive_enum(
         &mut self,
         callee: Identifier,
-        args: Option<Vec<Identifier>>,
+        derived_traits: Option<Vec<Identifier>>,
         node: &EnumDefinition,
-    ) -> Vec<MethodDefinition> {
-        let Some(args) = args else {
+    ) -> Vec<Implementation> {
+        let Some(traits) = derived_traits else {
             self.error(callee.loc, DiagnosticKind::MissingArguments);
             return vec![];
         };
 
-        let name = match &node.name {
-            Some(name) => name.as_str(),
-            None => return vec![],
-        };
-
-        args.into_iter()
+        traits
+            .into_iter()
             .filter_map(|arg| match arg.as_str() {
-                "Eq" => Some(eq::derive_enum(name, &node.items, arg.loc)),
+                "Eq" => Some(eq::derive_enum(node, arg.loc)),
+                // "Hash" => Some(hash::derive_struct(body, arg.loc)),
                 _ => {
                     self.error(arg.loc, DiagnosticKind::UnknownDeriveArgument);
                     None

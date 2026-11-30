@@ -41,10 +41,11 @@ impl TypeChecker {
     ///
     /// This method expects the type to be instantiated.
     pub fn find_field(
-        &self,
+        &mut self,
         host: types::TypeId,
         prop: &str,
     ) -> Option<(MemberSymbolId, types::TypeId)> {
+        let (host, subs) = self.unwrap_type(host);
         let symbol = self.get_struct_symbol(host)?;
         let member = symbol
             .members
@@ -54,6 +55,7 @@ impl TypeChecker {
         let ty = self.resolve(symbol.ty);
         let struct_ty = ty.as_struct()?;
         let member_ty = struct_ty.fields.iter().find(|f| f.name == prop)?.def;
+        let member_ty = subs.apply(&mut self.types, member_ty);
         Some((member, member_ty))
     }
 
@@ -89,7 +91,7 @@ impl TypeChecker {
         if symbol.name() != name {
             return best;
         }
-        let matches_generic = symbol.concreteness() == 0 || symbol.matches_substitutions(sub);
+        let matches_generic = self.concreteness(symbol) == 0 || symbol.matches_substitutions(sub);
         if !matches_generic {
             return best;
         }
@@ -98,12 +100,21 @@ impl TypeChecker {
         }
         match best {
             Some(c)
-                if self.symbols.get::<MethodSymbolId>(c).concreteness() > symbol.concreteness() =>
+                if self.concreteness(self.symbols.get::<MethodSymbolId>(c))
+                    > self.concreteness(symbol) =>
             {
                 Some(c)
             }
             _ => Some(current),
         }
+    }
+
+    pub fn concreteness(&self, method: &MethodSymbol) -> usize {
+        method
+            .owner_args
+            .iter()
+            .filter(|(_, &a)| !self.resolve(a).is_param_like())
+            .count()
     }
 
     pub fn check_assigned_type(

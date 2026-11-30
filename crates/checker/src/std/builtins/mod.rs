@@ -241,29 +241,29 @@ impl TypeChecker {
     }
 
     fn eq_trait(&mut self) {
-        let self_param = self.make_type_param("S");
-
-        let eq_method_type = self.intern(types::FunctionType {
-            type_params: vec![],
-            params: vec![self_param.id],
-            return_type: TypeStore::BOOLEAN,
-        });
-
-        let eq_trait_type = self.intern(types::TraitType {
-            params: vec![],
-            methods: vec![types::TraitMethod {
-                self_type: Some(self_param.clone()),
-                name: "eq".into(),
-                def: eq_method_type,
-            }],
-        });
-
-        self.symbols.insert::<TraitSymbolId>(TraitSymbol {
+        let ty = self.types.well_known("Eq");
+        let trait_id = self.insert::<TraitSymbolId>(TraitSymbol {
             name: "Eq".into(),
             public: true,
-            ty: eq_trait_type,
+            ty,
             ..Default::default()
         });
+
+        let ty = self.resolve(ty);
+        let ty = ty.as_trait().expect("`Eq` should be a trait");
+        assert_eq!(ty.methods.len(), 1);
+        let method_type = ty.methods[0].clone();
+        let method_id = self.symbols.insert::<MethodSymbolId>(MethodSymbol {
+            name: "eq".into(),
+            public: true,
+            owner: trait_id.into(),
+            param_names: vec!["other".into()],
+            ty: method_type.def,
+            receiver: MethodReceiverKind::Immutable,
+            ..Default::default()
+        });
+
+        self.symbol_methods_mut(trait_id).push(method_id);
     }
 
     fn hash_trait(&mut self) {
