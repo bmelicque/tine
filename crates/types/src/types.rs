@@ -73,6 +73,13 @@ impl Type {
         }
     }
 
+    pub fn as_placeholder(&self) -> Option<&Placeholder> {
+        match self {
+            Self::Placeholder(t) => Some(t),
+            _ => None,
+        }
+    }
+
     /// Get a reactive's inner value
     pub fn unwrapped(&self) -> Option<TypeId> {
         match self {
@@ -113,6 +120,10 @@ impl Type {
 
     pub fn is_param_like(&self) -> bool {
         matches!(self, Type::Param(_) | Type::Placeholder(_) | Type::Trait(_))
+    }
+
+    pub fn is_trait(&self) -> bool {
+        matches!(self, Type::Trait(_))
     }
 
     pub fn as_params(&self) -> Option<&[TypeParam]> {

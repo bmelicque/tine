@@ -24,17 +24,34 @@ impl TypeChecker {
     {
         let host = self.deref_type(host);
         let (host, sub) = self.unwrap_type(host);
-        let type_symbol = self.get_type_symbol_id(host)?;
-        let methods = self.symbol_methods(type_symbol);
+        let methods = match self.resolve(host) {
+            types::Type::Param(p) => self.list_methods_on_param(p),
+            _ => self.list_methods_on_type(host),
+        };
         let table = sub.clone().into();
         let method = methods.into_iter().fold(None, |candidate, m| {
-            self.method_folder(name, candidate, *m, &table, &mut extra)
+            self.method_folder(name, candidate, m, &table, &mut extra)
         })?;
 
         let ty = self.symbols.get(method).ty;
         let ty = sub.apply(&mut self.types, ty);
 
         Some((method, ty))
+    }
+
+    fn list_methods_on_param(&self, p: types::TypeParam) -> Vec<MethodSymbolId> {
+        p.constraints
+            .into_iter()
+            .flatten()
+            .flat_map(|c| self.list_methods_on_type(c))
+            .collect()
+    }
+
+    fn list_methods_on_type(&self, t: types::TypeId) -> Vec<MethodSymbolId> {
+        let Some(type_symbol) = self.get_type_symbol_id(t) else {
+            return vec![];
+        };
+        self.symbol_methods(type_symbol).to_vec()
     }
 
     /// Find the field with given name on the given type.
@@ -198,5 +215,39 @@ impl TypeChecker {
         };
         debug_assert!(params.len() >= args.len());
         Substitutions::with_initial(&params, &args)
+    }
+
+    pub fn instantiate(
+        &mut self,
+        generic: types::TypeId,
+        expressed_type_args: Vec<types::TypeId>,
+    ) -> types::TypeId {
+        let resolved_generic = self.resolve(generic);
+        let type_params = resolved_generic.as_params().unwrap_or(&[]);
+        let type_args = self.types.complete_type_args(generic, expressed_type_args);
+
+        type_args.iter().zip(type_params).for_each(|(arg, param)| {
+            self.register_instantiation_constraint(*arg, param);
+        });
+
+        self.types.instantiate(generic, &type_args)
+    }
+
+    fn register_instantiation_constraint(&mut self, arg: types::TypeId, param: &types::TypeParam) {
+        let arg = self.resolve(arg);
+        let Some(placeholder) = arg.as_placeholder() else {
+            return;
+        };
+        let constraints = param
+            .constraints
+            .iter()
+            .flatten()
+            .filter(|&&type_| self.trait_id(type_).ok().flatten().is_some())
+            .copied()
+            .collect::<Vec<_>>();
+        if constraints.is_empty() {
+            return;
+        }
+        self.add_placeholder_traits(placeholder, constraints);
     }
 }

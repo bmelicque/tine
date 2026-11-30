@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tine_ast as ast;
-use tine_common::locations::{Locatable, Location};
+use tine_common::{
+    diagnostics::DiagnosticKind,
+    locations::{Locatable, Location},
+};
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
 use tine_types::types;
@@ -101,6 +104,15 @@ impl TypeChecker {
             dependencies,
             ..Default::default()
         })
+    }
+
+    pub fn trait_id(&self, type_: types::TypeId) -> Result<Option<types::TypeId>, DiagnosticKind> {
+        let (unwrapped, _) = self.unwrap_type(type_);
+        match self.resolve(unwrapped) {
+            types::Type::Trait(_) => Ok(Some(type_)),
+            types::Type::Unknown => Ok(None),
+            _ => Err(DiagnosticKind::ExpectedTrait),
+        }
     }
 }
 

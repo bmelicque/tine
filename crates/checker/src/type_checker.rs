@@ -167,6 +167,7 @@ pub struct TypeChecker {
     pub(crate) this: Vec<types::TypeId>,
     pub(crate) mutable_this: Option<bool>,
     pub(crate) placeholders: HashMap<types::Placeholder, types::TypeId>,
+    pub(crate) placeholder_traits: HashMap<types::Placeholder, Vec<types::TypeId>>,
     pub(crate) binding_expectation: Option<types::TypeId>,
 
     pub(super) loader: Box<dyn ModuleLoader>,
@@ -186,6 +187,7 @@ impl TypeChecker {
             this: vec![],
             mutable_this: None,
             placeholders: HashMap::new(),
+            placeholder_traits: HashMap::new(),
             binding_expectation: None,
 
             loader: Box::new(MockLoader),
@@ -626,6 +628,14 @@ impl TypeChecker {
         expected_trait_id: types::TypeId,
         got_immutable: bool,
     ) -> bool {
+        if let types::Type::Param(p) = self.resolve(got_id) {
+            return p
+                .constraints
+                .as_ref()
+                .unwrap_or(&vec![])
+                .contains(&expected_trait_id);
+        }
+
         let (trait_id, trait_subs) = self.unwrap_type(expected_trait_id);
         let is_concrete = !trait_subs
             .table()

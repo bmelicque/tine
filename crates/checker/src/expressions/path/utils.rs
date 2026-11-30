@@ -35,8 +35,7 @@ impl TypeChecker {
             .map(|a| self.visit_type(a))
             .collect::<Vec<_>>();
         let ty = self.symbol_type_id(sym);
-        let type_args = self.types.complete_type_args(ty, expressed_type_args);
-        let ty = self.types.instantiate(ty, &type_args);
+        let ty = self.instantiate(ty, expressed_type_args);
         ir::Identifier {
             loc: segment.loc,
             ty,

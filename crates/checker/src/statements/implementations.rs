@@ -128,12 +128,9 @@ impl TypeChecker {
     fn visit_binder_constraint(&mut self, constraint: ast::Identifier) -> Option<types::TypeId> {
         let loc = constraint.loc;
         let type_ = self.visit_named_type(constraint.into());
-        let (unwrapped, _) = self.unwrap_type(type_);
-        match self.resolve(unwrapped) {
-            types::Type::Trait(_) => Some(type_),
-            types::Type::Unknown => None,
-            _ => {
-                let kind = DiagnosticKind::ExpectedTrait;
+        match self.trait_id(type_) {
+            Ok(t) => t,
+            Err(kind) => {
                 self.error(kind, loc);
                 None
             }

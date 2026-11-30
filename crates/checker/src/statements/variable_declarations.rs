@@ -51,8 +51,7 @@ impl TypeChecker {
             types::Type::Ref(r) => (r.inner, r.args),
             _ => (ty, vec![]),
         };
-        let args = self.types.complete_type_args(ty, args);
-        self.types.instantiate(ty, &args)
+        self.instantiate(ty, args)
     }
 }
 
