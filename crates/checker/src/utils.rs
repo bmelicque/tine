@@ -28,7 +28,7 @@ impl TypeChecker {
         };
         let mut param_types = Vec::new();
         for param in params {
-            let ty = self.declare_type_param(param.clone());
+            let ty = self.declare_type_param(param.clone(), None);
             param_types.push(ty);
         }
         (ScopeGuard::new(self), param_types)
@@ -51,16 +51,20 @@ impl TypeChecker {
         self.with_scope(|checker| {
             let mut param_types = Vec::new();
             for param in params {
-                let ty = checker.declare_type_param(param.clone());
+                let ty = checker.declare_type_param(param.clone(), None);
                 param_types.push(ty);
             }
             (visit(checker, &param_types), param_types)
         })
     }
 
-    pub fn declare_type_param(&mut self, param: ast::Identifier) -> types::TypeParam {
+    pub fn declare_type_param(
+        &mut self,
+        param: ast::Identifier,
+        constraints: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
         let name = param.text;
-        let ty = self.add_type_param(name.clone());
+        let ty = self.add_constrained_type_param(name.clone(), constraints);
         let id = self.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
             name: name.clone(),
             ty: ty.id,

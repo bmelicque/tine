@@ -56,7 +56,14 @@ impl TypeChecker {
         }
 
         // Try as method
-        if let Some((sym, ty)) = self.find_method(ty, member_name, |_| true) {
+        if let Some(result) = self.find_method(ty, member_name, |_| true) {
+            let (sym, ty) = match result {
+                Ok((sym, ty)) => (sym, ty),
+                Err(kind) => {
+                    self.error(kind, ident.loc);
+                    return None;
+                }
+            };
             self.symbols.get_mut(sym).access.read(ident.loc);
             if !self.is_visible(sym.into()) {
                 let error = DiagnosticKind::MethodIsPrivate(member_name.to_string());

@@ -105,6 +105,10 @@ pub enum DiagnosticKind {
     InvalidTypeConstructor,
     IrrefutablePatternExpected,
     MethodIsPrivate(String),
+    MethodExistsButWrongConstraints {
+        host: String,
+        name: String,
+    },
     MismatchedBranchTypes {
         expected: String,
         got: String,
@@ -278,6 +282,7 @@ impl Display for DiagnosticKind {
             ),
             Self::IrrefutablePatternExpected => write!(f, "irrefutable pattern expected"),
             Self::MethodIsPrivate(s) => write!(f, "method `{}` is private", s),
+            Self::MethodExistsButWrongConstraints { host, name } => write!(f,"method '{name}' does exist on type `{host}` but its constraints were not satisfied"),
             Self::MismatchedBranchTypes { expected, got } => {
                 write!(
                     f,

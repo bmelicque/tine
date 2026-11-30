@@ -5,6 +5,7 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     let loc = at.zeroed();
 
     let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
+    let param_binders = derive_param_binders(&def.params, loc);
 
     let default = BooleanLiteral::new(true, loc).into();
     let expr = def
@@ -22,7 +23,7 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     Implementation {
         loc,
         implemented_type: Some(implemented_type),
-        param_binders: None, // FIXME
+        param_binders,
         body: Some(ImplementationBody {
             loc,
             items: vec![method],
@@ -56,6 +57,7 @@ pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
     let loc = at.zeroed();
 
     let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
+    let param_binders = derive_param_binders(&def.params, loc);
 
     let match_scrutinee = TupleExpression::from(vec![
         Expression::Member(MemberExpression::this(loc)),
@@ -72,7 +74,7 @@ pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
     Implementation {
         loc,
         implemented_type: Some(implemented_type),
-        param_binders: None, // FIXME
+        param_binders,
         body: Some(ImplementationBody {
             loc,
             items: vec![method],
@@ -178,9 +180,35 @@ fn derive_type_args(params: &Option<Vec<Identifier>>, loc: Location) -> Option<V
     params
         .as_ref()?
         .iter()
-        .map(|_| Identifier::new("Eq".into(), loc).into())
+        .map(|param| derive_type_arg(param, loc).into())
         .collect::<Vec<_>>()
         .into()
+}
+
+fn derive_type_arg(param: &Identifier, loc: Location) -> Identifier {
+    Identifier::new(param.as_str().to_string(), loc)
+}
+
+fn derive_param_binders(
+    params: &Option<Vec<Identifier>>,
+    loc: Location,
+) -> Option<Vec<ParamBinder>> {
+    params
+        .as_ref()?
+        .iter()
+        .map(|param| derive_param_binder(param, loc))
+        .collect::<Vec<_>>()
+        .into()
+}
+
+fn derive_param_binder(param: &Identifier, loc: Location) -> ParamBinder {
+    let param = derive_type_arg(param, loc);
+    let constraint = Identifier::new("Eq".into(), loc);
+    ParamBinder {
+        loc,
+        param,
+        constraints: Some(vec![constraint]),
+    }
 }
 
 fn method_definition(type_: Type, expr: Expression, loc: Location) -> MethodDefinition {

@@ -11,7 +11,6 @@ use tine_types::{store::TypeStore, types};
 
 use crate::{
     substitutions::{SubstitutionTable, Substitutions},
-    type_checker::{Scope, ScopeGuard},
     utils::return_last,
     TypeChecker,
 };
@@ -109,9 +108,8 @@ impl TypeChecker {
 
     fn visit_param_binder(&mut self, binder: ast::ParamBinder) {
         self.check_duplicate_identifier(&binder.param);
-        let name = binder.param.as_str().to_string();
         let constraints = self.visit_binder_constraints(binder.constraints);
-        self.add_constrained_type_param(name, constraints);
+        self.declare_type_param(binder.param, constraints);
     }
 
     fn visit_binder_constraints(

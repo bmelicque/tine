@@ -20,7 +20,7 @@ impl TypeChecker {
         ident: &ast::Identifier,
         params: &[types::TypeParam],
     ) -> types::TypeId {
-        let param = self.declare_type_param(ident.clone());
+        let param = self.declare_type_param(ident.clone(), None);
         self.types.overwrite(
             param.id,
             GenericDef {

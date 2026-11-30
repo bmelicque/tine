@@ -118,7 +118,8 @@ impl TypeChecker {
             return Ok((callee, f));
         }
 
-        match self.resolve(callee.ty()) {
+        let callee_type = self.instantiate(callee.ty(), vec![]);
+        match self.resolve(callee_type) {
             types::Type::Function(t) => Ok((callee, t)),
             types::Type::Unknown => Err(anyhow!("")),
             _ => {

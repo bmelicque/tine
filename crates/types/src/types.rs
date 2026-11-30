@@ -73,6 +73,13 @@ impl Type {
         }
     }
 
+    pub fn as_param(&self) -> Option<&TypeParam> {
+        match self {
+            Self::Param(p) => Some(p),
+            _ => None,
+        }
+    }
+
     pub fn as_placeholder(&self) -> Option<&Placeholder> {
         match self {
             Self::Placeholder(t) => Some(t),

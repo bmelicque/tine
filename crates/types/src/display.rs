@@ -1,6 +1,6 @@
 use crate::{
     store::TypeStore,
-    types::{StructType, TraitMethod, TraitType, Type, TypeId, TypeRef},
+    types::{StructType, TraitMethod, TraitType, Type, TypeId, TypeParam, TypeRef},
 };
 
 pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
@@ -30,7 +30,7 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
             format!("Computed<{}>", display_type(store, t.inner))
         }
         Type::Integer => "int".into(),
-        Type::Param(t) => t.name.clone(),
+        Type::Param(t) => display_type_param(store, t),
         Type::Placeholder(_) => "{unknown}".into(),
         Type::Ref(t) => display_type_ref(store, t),
         Type::SelfType => "Self".into(),
@@ -52,6 +52,22 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
         Type::Unit => "()".into(),
         Type::Unknown => "unknown".into(),
     }
+}
+
+fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {
+    let constraints = t
+        .constraints
+        .as_ref()
+        .unwrap_or(&vec![])
+        .into_iter()
+        .map(|&c| display_type(store, c))
+        .collect::<Vec<_>>()
+        .join(" & ");
+    let constraints = match constraints.len() {
+        0 => "".into(),
+        1.. => format!(": {constraints}"),
+    };
+    format!("{}{constraints}", t.name)
 }
 
 fn display_type_ref(store: &TypeStore, t: &TypeRef) -> String {

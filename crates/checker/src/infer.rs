@@ -123,7 +123,9 @@ impl TypeChecker {
         p: types::Placeholder,
         ty: types::TypeId,
     ) -> Result<(), DiagnosticKind> {
-        if let types::Type::Param(_) = self.resolve(ty) {
+        if let types::Type::Param(param) = self.resolve(ty) {
+            let traits = param.constraints.clone().unwrap_or(vec![]);
+            self.add_placeholder_traits(&p, traits);
             return Ok(());
         }
         match self.placeholders.get(&p) {
@@ -145,7 +147,7 @@ impl TypeChecker {
         };
         let match_traits = traits
             .iter()
-            .all(|&trait_| self.implements_trait(ty, trait_, true));
+            .all(|&trait_| self.check_implements_trait(ty, trait_, true));
 
         if match_traits {
             Ok(())
