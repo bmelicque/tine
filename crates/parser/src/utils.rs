@@ -24,20 +24,21 @@ impl Parser<'_> {
         &mut self,
         parser: F,
         separator: Token,
-        terminator: Token,
+        terminator: &[Token],
     ) -> Vec<R>
     where
         F: Fn(&mut Parser<'_>) -> Option<R>,
     {
         let mut elements = Vec::new();
-        let recover_before = [Token::Newline, separator.clone(), terminator.clone()];
+        let recover_before =
+            vec![vec![Token::Newline, separator.clone()], terminator.to_vec()].concat();
 
         while let Some((Ok(token), range)) = self.tokens.peek().cloned() {
             match token.clone() {
                 Token::Newline => {
                     self.tokens.next();
                 }
-                t if t == terminator => break,
+                t if terminator.contains(&t) => break,
                 t if t == separator => {
                     let loc = self.localize(range.clone());
                     let error = DiagnosticKind::UnexpectedToken {
@@ -78,7 +79,7 @@ impl Parser<'_> {
 
     pub(super) fn parse_type_params(&mut self) -> Vec<ast::Identifier> {
         self.eat(&[Token::Lt]);
-        let params = self.parse_list(|p| p.parse_type_param(), Token::Comma, Token::Gt);
+        let params = self.parse_list(|p| p.parse_type_param(), Token::Comma, &[Token::Gt]);
         self.expect(Token::Gt);
         params
     }

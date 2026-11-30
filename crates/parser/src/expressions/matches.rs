@@ -33,7 +33,7 @@ impl Parser<'_> {
 
         self.tokens.next(); // eat the { token
 
-        let arms = self.parse_list(|p| p.parse_match_arm(), Token::Newline, Token::RBrace);
+        let arms = self.parse_list(|p| p.parse_match_arm(), Token::Newline, &[Token::RBrace]);
 
         let end_range = match self.tokens.peek() {
             Some((Ok(Token::RBrace), _)) => self.eat(&[Token::RBrace]),

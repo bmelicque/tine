@@ -77,6 +77,7 @@ pub enum DiagnosticKind {
     ExpectedToken {
         expected: Vec<String>,
     },
+    ExpectedTrait,
     ExpectedTuple {
         got: String,
     },
@@ -234,6 +235,7 @@ impl Display for DiagnosticKind {
                 "expected one of the following tokens: `{}`",
                 expected.join(", ")
             ),
+            Self::ExpectedTrait  => write!(f, "expected a trait"),
             Self::ExpectedTuple { got } => write!(f, "expected tuple but got type `{}`", got),
             Self::ExpectedTupleLikeBody => {
                 write!(f, "expected tuple-like body but got a struct-like body")

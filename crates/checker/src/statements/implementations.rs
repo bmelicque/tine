@@ -11,6 +11,7 @@ use tine_types::{store::TypeStore, types};
 
 use crate::{
     substitutions::{SubstitutionTable, Substitutions},
+    type_checker::{Scope, ScopeGuard},
     utils::return_last,
     TypeChecker,
 };
@@ -71,10 +72,12 @@ pub type MethodMap = HashMap<PtrKey<ast::MethodDefinition>, MethodSymbolId>;
 
 impl TypeChecker {
     pub(super) fn visit_implementation(&mut self, node: ast::Implementation) -> Vec<ir::Statement> {
-        let Some((host, actual_type)) = self.visit_impl_host(node.implemented_type) else {
+        let mut self_ = self.with_local_scope();
+        self_.visit_param_binders(node.param_binders);
+        let Some((host, actual_type)) = self_.visit_impl_host(node.implemented_type) else {
             return vec![];
         };
-        let mut self_ = self.with_this(actual_type);
+        let mut self_ = self_.with_this(actual_type);
 
         let substitutions = self_.get_host_substitutions(host, actual_type);
 
@@ -92,6 +95,49 @@ impl TypeChecker {
             .into_iter()
             .map(Into::into)
             .collect()
+    }
+
+    fn visit_param_binders(&mut self, binders: Option<Vec<ast::ParamBinder>>) {
+        let Some(binders) = binders else {
+            return;
+        };
+
+        for binder in binders {
+            self.visit_param_binder(binder)
+        }
+    }
+
+    fn visit_param_binder(&mut self, binder: ast::ParamBinder) {
+        self.check_duplicate_identifier(&binder.param);
+        let name = binder.param.as_str().to_string();
+        let constraints = self.visit_binder_constraints(binder.constraints);
+        self.add_constrained_type_param(name, constraints);
+    }
+
+    fn visit_binder_constraints(
+        &mut self,
+        constraints: Option<Vec<ast::Identifier>>,
+    ) -> Option<Vec<types::TypeId>> {
+        constraints?
+            .into_iter()
+            .filter_map(|c| self.visit_binder_constraint(c))
+            .collect::<Vec<_>>()
+            .into()
+    }
+
+    fn visit_binder_constraint(&mut self, constraint: ast::Identifier) -> Option<types::TypeId> {
+        let loc = constraint.loc;
+        let type_ = self.visit_named_type(constraint.into());
+        let (unwrapped, _) = self.unwrap_type(type_);
+        match self.resolve(unwrapped) {
+            types::Type::Trait(_) => Some(type_),
+            types::Type::Unknown => None,
+            _ => {
+                let kind = DiagnosticKind::ExpectedTrait;
+                self.error(kind, loc);
+                None
+            }
+        }
     }
 
     /// Visit the ast node representing the implementation's host.

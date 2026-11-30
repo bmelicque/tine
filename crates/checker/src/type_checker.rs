@@ -272,10 +272,27 @@ impl TypeChecker {
     pub fn add_type_param(&mut self, name: String) -> types::TypeParam {
         let param = types::TypeParam {
             name: name.clone(),
-            id: 0,
+            ..Default::default()
         };
         let id = self.intern_unique(param);
-        types::TypeParam { name, id }
+        types::TypeParam {
+            name,
+            id,
+            constraints: None,
+        }
+    }
+    pub fn add_constrained_type_param(
+        &mut self,
+        name: String,
+        constraints: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
+        let mut param = types::TypeParam {
+            name: name.clone(),
+            constraints,
+            ..Default::default()
+        };
+        param.id = self.intern_unique(param.clone());
+        param
     }
 
     pub fn resolve(&self, id: types::TypeId) -> types::Type {

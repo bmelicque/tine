@@ -22,6 +22,7 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     Implementation {
         loc,
         implemented_type: Some(implemented_type),
+        param_binders: None, // FIXME
         body: Some(ImplementationBody {
             loc,
             items: vec![method],
@@ -71,6 +72,7 @@ pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
     Implementation {
         loc,
         implemented_type: Some(implemented_type),
+        param_binders: None, // FIXME
         body: Some(ImplementationBody {
             loc,
             items: vec![method],

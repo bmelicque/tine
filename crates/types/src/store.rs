@@ -58,6 +58,7 @@ impl TypeStore {
         let param = TypeParam {
             name: "T".into(),
             id: Self::ARRAY_PARAM,
+            constraints: None,
         };
         let param_id = self.add(param.clone());
         debug_assert_eq!(param_id, Self::ARRAY_PARAM);
@@ -166,7 +167,11 @@ impl TypeStore {
             name: name.clone(),
             ..Default::default()
         }));
-        TypeParam { name, id }
+        TypeParam {
+            name,
+            id,
+            constraints: None,
+        }
     }
     pub fn add_new_placeholder(&mut self) -> TypeId {
         self.add_unique(Type::Placeholder(Placeholder::default()))

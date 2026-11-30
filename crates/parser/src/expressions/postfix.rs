@@ -138,7 +138,7 @@ impl Parser<'_> {
         let args = self.parse_list(
             |p| p.parse_expression_with_block(),
             Token::Comma,
-            Token::RParen,
+            &[Token::RParen],
         );
         let end_range = match self.tokens.peek() {
             Some((Ok(Token::RParen), _)) => self.eat(&[Token::RParen]),
@@ -159,7 +159,7 @@ impl Parser<'_> {
         start_loc: Location,
     ) -> CallExpression {
         self.eat(&[Token::Lt]);
-        let type_args = self.parse_list(|p| p.parse_type(), Token::Comma, Token::Gt);
+        let type_args = self.parse_list(|p| p.parse_type(), Token::Comma, &[Token::Gt]);
         let close_range = self.expect(Token::Gt);
         let Some((Ok(Token::LParen), _)) = self.tokens.peek() else {
             let error_loc = self.next_loc();
@@ -176,7 +176,7 @@ impl Parser<'_> {
         let args = self.parse_list(
             |p| p.parse_expression_with_block(),
             Token::Comma,
-            Token::RParen,
+            &[Token::RParen],
         );
         let end_range = match self.tokens.peek() {
             Some((Ok(Token::RParen), _)) => self.eat(&[Token::RParen]),

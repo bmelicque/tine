@@ -46,6 +46,8 @@ pub enum Token {
     Type,
     #[token("use")]
     Use,
+    #[token("with")]
+    With,
 
     // --- literals ---
     #[regex(r"\d+(_\d+)*", |lex| lex.slice().replace("_", "").parse::<i64>().unwrap())]
@@ -244,6 +246,13 @@ impl Token {
         }
     }
 
+    pub fn with(&self) -> Option<Self> {
+        match self {
+            Token::With => Some(self.clone()),
+            _ => None,
+        }
+    }
+
     pub fn to_string(&self) -> String {
         match self {
             Token::LineComment(_) => "comment".to_string(),
@@ -267,6 +276,7 @@ impl Token {
             Token::Trait => "trait".to_string(),
             Token::Type => "type".to_string(),
             Token::Use => "use".to_string(),
+            Token::With => "with".to_string(),
 
             Token::Int(i) => i.to_string(),
             Token::Float(f) => f.src.clone(),

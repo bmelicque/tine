@@ -55,7 +55,7 @@ impl Parser<'_> {
 
     fn parse_struct_items(&mut self) -> Option<(Vec<StructItem>, Location)> {
         self.eat_if(&[Token::LBrace])?;
-        let items = self.parse_list(|p| p.parse_struct_item(), Token::Comma, Token::RBrace);
+        let items = self.parse_list(|p| p.parse_struct_item(), Token::Comma, &[Token::RBrace]);
         let end = self.expect(Token::RBrace);
         let end = self.localize(end);
         Some((items, end))

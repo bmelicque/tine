@@ -172,6 +172,7 @@ impl Into<Type> for FunctionType {
 pub struct TypeParam {
     pub name: String,
     pub id: TypeId,
+    pub constraints: Option<Vec<TypeId>>,
 }
 impl Into<Type> for TypeParam {
     fn into(self) -> Type {

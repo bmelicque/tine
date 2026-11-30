@@ -50,7 +50,7 @@ impl Parser<'_> {
 
     fn parse_enum_items(&mut self) -> Option<(Vec<EnumItem>, Location)> {
         self.eat_if(&[Token::LBrace])?;
-        let items = self.parse_list(|p| p.parse_enum_item(), Token::Comma, Token::RBrace);
+        let items = self.parse_list(|p| p.parse_enum_item(), Token::Comma, &[Token::RBrace]);
         let end = self.expect(Token::RBrace);
         let end = self.localize(end);
         Some((items, end))
@@ -110,7 +110,7 @@ impl Parser<'_> {
         let elements = self.parse_list(
             |parser| parser.parse_variant_body_element(),
             Token::Comma,
-            Token::RParen,
+            &[Token::RParen],
         );
 
         let end_range = self.expect(Token::RParen);
