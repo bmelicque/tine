@@ -267,28 +267,29 @@ impl TypeChecker {
     }
 
     fn hash_trait(&mut self) {
-        let self_param = self.make_type_param("S");
-
-        let hash_method_type = self.intern(types::FunctionType {
-            return_type: TypeStore::INTEGER,
-            ..Default::default()
-        });
-
-        let eq_trait_type = self.intern(types::TraitType {
-            params: vec![],
-            methods: vec![types::TraitMethod {
-                self_type: Some(self_param.clone()),
-                name: "hash".into(),
-                def: hash_method_type,
-            }],
-        });
-
-        self.symbols.insert::<TraitSymbolId>(TraitSymbol {
+        let ty = self.types.well_known("Hash");
+        let trait_id = self.insert::<TraitSymbolId>(TraitSymbol {
             name: "Hash".into(),
             public: true,
-            ty: eq_trait_type,
+            ty,
             ..Default::default()
         });
+
+        let ty = self.resolve(ty);
+        let ty = ty.as_trait().expect("`Hash` should be a trait");
+        assert_eq!(ty.methods.len(), 1);
+        let method_type = ty.methods[0].clone();
+        let method_id = self.symbols.insert::<MethodSymbolId>(MethodSymbol {
+            name: "hash".into(),
+            public: true,
+            owner: trait_id.into(),
+            param_names: vec![],
+            ty: method_type.def,
+            receiver: MethodReceiverKind::Immutable,
+            ..Default::default()
+        });
+
+        self.symbol_methods_mut(trait_id).push(method_id);
     }
 
     fn make_type_param(&mut self, name: &str) -> types::TypeParam {

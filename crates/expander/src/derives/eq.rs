@@ -1,11 +1,13 @@
 use tine_ast::*;
 use tine_common::locations::Location;
 
+use crate::derives::common::{derive_implemented_type, derive_param_binders};
+
 pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     let loc = at.zeroed();
 
     let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
-    let param_binders = derive_param_binders(&def.params, loc);
+    let param_binders = derive_param_binders(&def.params, "Eq", loc);
 
     let default = BooleanLiteral::new(true, loc).into();
     let expr = def
@@ -57,7 +59,7 @@ pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
     let loc = at.zeroed();
 
     let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
-    let param_binders = derive_param_binders(&def.params, loc);
+    let param_binders = derive_param_binders(&def.params, "Eq", loc);
 
     let match_scrutinee = TupleExpression::from(vec![
         Expression::Member(MemberExpression::this(loc)),
@@ -160,55 +162,6 @@ fn ai_eq_bi(i: usize, loc: Location) -> Expression {
         args: vec![Identifier::new(format!("b{i}"), loc).into()],
         type_args: None,
     })
-}
-
-fn derive_implemented_type(
-    name: &Option<Identifier>,
-    params: &Option<Vec<Identifier>>,
-    loc: Location,
-) -> NamedType {
-    let name = name.as_ref().unwrap();
-    let args = derive_type_args(params, loc);
-    NamedType {
-        loc,
-        name: name.clone(),
-        args,
-    }
-}
-
-fn derive_type_args(params: &Option<Vec<Identifier>>, loc: Location) -> Option<Vec<Type>> {
-    params
-        .as_ref()?
-        .iter()
-        .map(|param| derive_type_arg(param, loc).into())
-        .collect::<Vec<_>>()
-        .into()
-}
-
-fn derive_type_arg(param: &Identifier, loc: Location) -> Identifier {
-    Identifier::new(param.as_str().to_string(), loc)
-}
-
-fn derive_param_binders(
-    params: &Option<Vec<Identifier>>,
-    loc: Location,
-) -> Option<Vec<ParamBinder>> {
-    params
-        .as_ref()?
-        .iter()
-        .map(|param| derive_param_binder(param, loc))
-        .collect::<Vec<_>>()
-        .into()
-}
-
-fn derive_param_binder(param: &Identifier, loc: Location) -> ParamBinder {
-    let param = derive_type_arg(param, loc);
-    let constraint = Identifier::new("Eq".into(), loc);
-    ParamBinder {
-        loc,
-        param,
-        constraints: Some(vec![constraint]),
-    }
 }
 
 fn method_definition(type_: Type, expr: Expression, loc: Location) -> MethodDefinition {

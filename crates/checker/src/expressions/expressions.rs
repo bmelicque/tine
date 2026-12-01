@@ -99,33 +99,6 @@ impl TypeChecker {
         }
     }
 
-    fn visit_intrinsic_call(&mut self, node: ast::IntrinsicCall) -> ir::IntrinsicCall {
-        let name = node.name.as_str();
-        let (symbol_id, symbol) = self
-            .symbols
-            .all()
-            .filter(|(_, s)| s.defined_at().module() == 0)
-            .find(|(_, s)| s.name() == name)
-            .expect(&format!("intrinsic call to unknown '{}' function", name));
-        let SymbolId::Function(callee) = symbol_id else {
-            panic!("expected function symbol")
-        };
-        let ty = symbol.ty();
-        let args = node
-            .args
-            .into_iter()
-            .map(|e| self.visit_expression(e))
-            .collect::<Option<Vec<_>>>()
-            .expect("got invalid expression(s)");
-
-        ir::IntrinsicCall {
-            loc: node.loc,
-            callee,
-            args,
-            ty,
-        }
-    }
-
     pub fn visit_tuple_expression(&mut self, node: ast::TupleExpression) -> Option<ir::Expression> {
         match node.elements.len() {
             0 => Some(ir::Expression::Tuple(ir::TupleExpression {

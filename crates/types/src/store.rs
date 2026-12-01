@@ -47,6 +47,7 @@ impl TypeStore {
         store.add_result();
         store.add_json();
         store.add_eq();
+        store.add_hash();
         store
     }
 
@@ -120,6 +121,26 @@ impl TypeStore {
 
         self.add_alias(eq_trait_type, "Eq".into());
         self.well_known.insert("Eq".into(), eq_trait_type);
+    }
+
+    fn add_hash(&mut self) {
+        let method_type = self.add(FunctionType {
+            params: vec![],
+            type_params: vec![],
+            return_type: TypeStore::INTEGER,
+        });
+
+        let trait_type = self.add(TraitType {
+            params: vec![],
+            methods: vec![TraitMethod {
+                self_type: None,
+                name: "hash".into(),
+                def: method_type,
+            }],
+        });
+
+        self.add_alias(trait_type, "Hash".into());
+        self.well_known.insert("Hash".into(), trait_type);
     }
 
     pub fn get_next_id(&self) -> TypeId {

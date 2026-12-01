@@ -292,6 +292,17 @@ impl MemberExpression {
         }
     }
 
+    pub fn this_field<M>(member: M, loc: Location) -> Self
+    where
+        M: Into<MemberProp>,
+    {
+        Self {
+            object: None,
+            prop: Some(member.into()),
+            loc,
+        }
+    }
+
     pub fn valid<O, M>(object: O, member: M, loc: Location) -> Self
     where
         O: Into<Expression>,
