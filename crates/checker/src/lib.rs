@@ -1,3 +1,4 @@
+mod checks;
 mod exhaustiveness;
 mod expressions;
 mod infer;

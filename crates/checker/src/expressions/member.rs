@@ -58,9 +58,17 @@ impl TypeChecker {
         if let Some((symbol, ty)) = self.find_field(object_ty, field.as_str()) {
             return Some(self.visit_member_access(object, symbol, field, ty).into());
         }
-        if let Some((symbol, ty)) = self.find_method(object_ty, field.as_str(), |m| !m.is_static())
-        {
-            return Some(self.visit_method_access(object, symbol, field, ty).into());
+
+        if let Some(result) = self.find_method(object_ty, field.as_str(), |m| !m.is_static()) {
+            return match result {
+                Ok((symbol, ty)) => {
+                    Some(self.visit_method_access(object, symbol, field, ty).into())
+                }
+                Err(kind) => {
+                    self.error(kind, loc);
+                    None
+                }
+            };
         }
 
         let member = field.as_str().to_string();

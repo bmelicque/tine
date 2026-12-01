@@ -12,12 +12,19 @@ impl TypeChecker {
         Placeholder { id: ty }
     }
 
+    pub fn add_placeholder_traits(&mut self, placeholder: &Placeholder, constraints: Vec<TypeId>) {
+        self.placeholder_traits
+            .entry(*placeholder)
+            .or_default()
+            .extend(constraints);
+    }
+
     pub fn infer(&mut self, ty: TypeId) -> Option<TypeId> {
         use types::Type::*;
         match self.resolve(ty) {
             Placeholder(p) => self.placeholders.get(&p).copied(),
 
-            Function(f) => self.infer_funtion_type(f),
+            Function(f) => self.infer_function_type(f),
             Listener(l) => self.infer_listener_type(l),
             Ref(r) => self.infer_type_ref(r),
             Signal(s) => self.infer_signal_type(s),
@@ -25,7 +32,7 @@ impl TypeChecker {
             _ => Some(ty),
         }
     }
-    fn infer_funtion_type(&mut self, ty: types::FunctionType) -> Option<TypeId> {
+    fn infer_function_type(&mut self, ty: types::FunctionType) -> Option<TypeId> {
         let params = ty
             .params
             .into_iter()
@@ -116,15 +123,45 @@ impl TypeChecker {
         p: types::Placeholder,
         ty: types::TypeId,
     ) -> Result<(), DiagnosticKind> {
-        if let types::Type::Param(_) = self.resolve(ty) {
+        if let types::Type::Param(param) = self.resolve(ty) {
+            let traits = param.constraints.clone().unwrap_or(vec![]);
+            self.add_placeholder_traits(&p, traits);
             return Ok(());
         }
         match self.placeholders.get(&p) {
             Some(existing) => self.unify_placeholders(ty, *existing),
             None => {
+                self.check_placeholder_traits(p, ty)?;
                 self.placeholders.insert(p, ty);
                 Ok(())
             }
+        }
+    }
+    fn check_placeholder_traits(
+        &mut self,
+        p: types::Placeholder,
+        ty: types::TypeId,
+    ) -> Result<(), DiagnosticKind> {
+        let Some(traits) = self.placeholder_traits.get(&p).cloned() else {
+            return Ok(());
+        };
+        let match_traits = traits
+            .iter()
+            .all(|&trait_| self.check_implements_trait(ty, trait_, true));
+
+        if match_traits {
+            Ok(())
+        } else {
+            let left_name = traits
+                .into_iter()
+                .map(|t| display_type(&self.types, t))
+                .collect::<Vec<_>>()
+                .join(" & ");
+            let right_name = display_type(&self.types, ty);
+            Err(DiagnosticKind::MismatchedTypes {
+                left_name,
+                right_name,
+            })
         }
     }
     fn unify_function_placeholders(

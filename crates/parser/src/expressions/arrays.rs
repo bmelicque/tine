@@ -10,7 +10,7 @@ impl Parser<'_> {
         let elements = self.parse_list(
             |p| p.parse_expression_with_block(),
             Token::Comma,
-            Token::RBracket,
+            &[Token::RBracket],
         );
 
         let end_range = self.expect(Token::RBracket);

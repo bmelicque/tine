@@ -35,8 +35,7 @@ impl TypeChecker {
             .map(|a| self.visit_type(a))
             .collect::<Vec<_>>();
         let ty = self.symbol_type_id(sym);
-        let type_args = self.types.complete_type_args(ty, expressed_type_args);
-        let ty = self.types.instantiate(ty, &type_args);
+        let ty = self.instantiate(ty, expressed_type_args);
         ir::Identifier {
             loc: segment.loc,
             ty,
@@ -59,10 +58,17 @@ impl TypeChecker {
         self.assert_path_end(&segments).ok()?;
         let host = self.symbol_type_id(host_symbol);
         let symbol = self.find_method(host, method_name, is_static);
-        let Some((symbol, ty)) = symbol else {
+        let Some(result) = symbol else {
             let member = method_segment.ident.as_str().to_string();
             self.error(DiagnosticKind::UnknownMember { member }, loc);
             return None;
+        };
+        let (symbol, ty) = match result {
+            Ok((symbol, ty)) => (symbol, ty),
+            Err(kind) => {
+                self.error(kind, method_segment.loc);
+                return None;
+            }
         };
         self.symbols.get_mut(symbol).access.read(loc);
         Some(ir::Expression::Identifier(ir::Identifier {

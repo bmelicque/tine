@@ -55,7 +55,7 @@ impl Parser<'_> {
         let methods = self.parse_list(
             |p| p.maybe_parse_method_signature(),
             Token::Comma,
-            Token::RBrace,
+            &[Token::RBrace],
         );
 
         let end_range = self.expect(Token::RBrace);

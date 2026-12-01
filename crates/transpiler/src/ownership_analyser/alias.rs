@@ -14,7 +14,6 @@
 // rather on their alias group.
 
 use std::collections::HashMap;
-use std::usize;
 
 use tine_common::locations::Location;
 use tine_ir::{self as ir, Typed};

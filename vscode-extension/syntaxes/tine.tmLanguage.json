@@ -351,6 +351,10 @@
                 {
                     "name": "keyword.modifier.visibility.tine",
                     "match": "\\b(pub)\\b"
+                },
+                {
+                    "name": "keyword.constraint.tine",
+                    "match": "\\b(with)\\b"
                 }
             ]
         },

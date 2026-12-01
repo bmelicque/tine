@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tine_ast as ast;
 use tine_common::{
     diagnostics::DiagnosticKind,
@@ -5,7 +7,7 @@ use tine_common::{
 };
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
-use tine_types::types;
+use tine_types::{display::display_type, types};
 
 use crate::{
     substitutions::{SubstitutionTable, Substitutions},
@@ -18,23 +20,115 @@ impl TypeChecker {
         host: types::TypeId,
         name: &str,
         mut extra: F,
-    ) -> Option<(MethodSymbolId, types::TypeId)>
+    ) -> Option<Result<(MethodSymbolId, types::TypeId), DiagnosticKind>>
     where
         F: FnMut(&MethodSymbol) -> bool,
     {
         let host = self.deref_type(host);
         let (host, sub) = self.unwrap_type(host);
-        let type_symbol = self.get_type_symbol_id(host)?;
-        let methods = self.symbol_methods(type_symbol);
+        let methods = match self.resolve(host) {
+            types::Type::Param(p) => self.list_methods_on_param(p),
+            _ => self.list_methods_on_type(host),
+        };
         let table = sub.clone().into();
         let method = methods.into_iter().fold(None, |candidate, m| {
-            self.method_folder(name, candidate, *m, &table, &mut extra)
+            self.method_folder(name, candidate, m, &table, &mut extra)
         })?;
 
+        let method_substitutions = self.get_method_substitutions(method, table);
+        if !self.check_method_substitutions_constraints(&method_substitutions.clone().into()) {
+            let host = display_type(&self.types, host);
+            let name = name.to_string();
+            let kind = DiagnosticKind::MethodExistsButWrongConstraints { host, name };
+            return Some(Err(kind));
+        }
+
         let ty = self.symbols.get(method).ty;
+        let ty = method_substitutions.apply(&mut self.types, ty);
         let ty = sub.apply(&mut self.types, ty);
 
-        Some((method, ty))
+        Some(Ok((method, ty)))
+    }
+
+    /// Get all the substitutions needed to unify a method that was defined on
+    /// a generic type with a concrete host type.
+    ///
+    /// For example:
+    ///
+    /// ```tine
+    /// struct Box<T> { inner: T }
+    ///
+    /// impl Box<T> with T: Eq {
+    ///     pub fn eq(other: Box<T>) -> bool { true }
+    /// }
+    ///
+    /// let x: Box<int> = Box { inner: 42 }
+    ///
+    /// x.eq(x) // <- HERE
+    /// ```
+    fn get_method_substitutions(
+        &mut self,
+        method: MethodSymbolId,
+        host_substitutions: SubstitutionTable,
+    ) -> Substitutions {
+        let method_owner_args = self.symbols.get(method).owner_args.clone();
+        host_substitutions
+            .into_iter()
+            .filter_map(|(param, arg)| {
+                self.get_method_substitution_entry(&method_owner_args, param, arg)
+            })
+            .collect::<HashMap<_, _>>()
+            .into()
+    }
+    fn get_method_substitution_entry(
+        &mut self,
+        method_owner_args: &SubstitutionTable,
+        param: types::TypeParam,
+        arg: types::TypeId,
+    ) -> Option<(types::TypeParam, types::TypeId)> {
+        Some((
+            self.get_method_owner_arg_if_param(&method_owner_args, &param)?,
+            arg,
+        ))
+    }
+    fn get_method_owner_arg_if_param(
+        &self,
+        method_owner_args: &SubstitutionTable,
+        param: &types::TypeParam,
+    ) -> Option<types::TypeParam> {
+        method_owner_args
+            .get(&param)
+            .copied()
+            .and_then(|a| self.resolve(a).as_param().cloned())
+    }
+    fn check_method_substitutions_constraints(&mut self, subs: &SubstitutionTable) -> bool {
+        subs.into_iter()
+            .filter_map(|(param, &arg)| Some((param.constraints.as_ref()?.clone(), arg)))
+            .all(|(constraints, arg)| self.arg_matches_constraints(arg, constraints))
+    }
+    fn arg_matches_constraints(
+        &mut self,
+        arg: types::TypeId,
+        constraints: Vec<types::TypeId>,
+    ) -> bool {
+        constraints
+            .into_iter()
+            .all(|c| self.check_implements_trait(arg, c, true))
+    }
+
+    fn list_methods_on_param(&self, p: types::TypeParam) -> Vec<MethodSymbolId> {
+        p.constraints
+            .into_iter()
+            .flatten()
+            .flat_map(|c| self.list_methods_on_type(c))
+            .collect()
+    }
+
+    fn list_methods_on_type(&self, t: types::TypeId) -> Vec<MethodSymbolId> {
+        let Some(type_symbol) = self.get_type_symbol_id(t) else {
+            return vec![];
+        };
+        self.symbol_methods(type_symbol).to_vec()
     }
 
     /// Find the field with given name on the given type.
@@ -198,5 +292,73 @@ impl TypeChecker {
         };
         debug_assert!(params.len() >= args.len());
         Substitutions::with_initial(&params, &args)
+    }
+
+    pub fn instantiate(
+        &mut self,
+        generic: types::TypeId,
+        expressed_type_args: Vec<types::TypeId>,
+    ) -> types::TypeId {
+        let resolved_generic = self.resolve(generic);
+        let type_params = resolved_generic.as_params().unwrap_or(&[]);
+        let type_args = self.types.complete_type_args(generic, expressed_type_args);
+
+        type_args.iter().zip(type_params).for_each(|(arg, param)| {
+            self.register_instantiation_constraint(*arg, param);
+        });
+
+        self.types.instantiate(generic, &type_args)
+    }
+
+    fn register_instantiation_constraint(&mut self, arg: types::TypeId, param: &types::TypeParam) {
+        let arg = self.resolve(arg);
+        let Some(placeholder) = arg.as_placeholder() else {
+            return;
+        };
+        let constraints = param
+            .constraints
+            .iter()
+            .flatten()
+            .filter(|&&type_| self.trait_id(type_).ok().flatten().is_some())
+            .copied()
+            .collect::<Vec<_>>();
+        if constraints.is_empty() {
+            return;
+        }
+        self.add_placeholder_traits(placeholder, constraints);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tine_types::{store::TypeStore, types::FunctionType};
+
+    use super::*;
+
+    #[test]
+    fn test_find_method_concrete() {
+        let mut tc = TypeChecker::new();
+        tc.find_method(TypeStore::INTEGER, "toString", |_| true)
+            .expect("expected to find a method!!")
+            .expect("expected no error");
+    }
+
+    #[test]
+    fn test_find_method_generic() {
+        let mut tc = TypeChecker::new();
+        let some_type = TypeStore::INTEGER;
+        let int_option = tc.option_type(some_type);
+        let (_, type_) = tc
+            .find_method(int_option, "default", |_| true)
+            .expect("expected to find a method!!")
+            .expect("expected no error");
+
+        let expected = tc.intern(FunctionType {
+            type_params: vec![],
+            params: vec![some_type],
+            return_type: some_type,
+        });
+
+        assert_eq!(expected, type_);
     }
 }

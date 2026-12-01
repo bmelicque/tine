@@ -58,6 +58,7 @@ impl TypeStore {
         let param = TypeParam {
             name: "T".into(),
             id: Self::ARRAY_PARAM,
+            constraints: None,
         };
         let param_id = self.add(param.clone());
         debug_assert_eq!(param_id, Self::ARRAY_PARAM);
@@ -96,13 +97,13 @@ impl TypeStore {
 
     fn add_eq(&mut self) {
         let self_param = self.add_param("S".into());
+        let eq_param = self.add_param("T".into());
 
         let expected_method_type = self.arena.len() as TypeId;
-        let expected_trait_type = (self.arena.len() + 1) as TypeId;
 
         let eq_method_type = self.add(FunctionType {
-            type_params: vec![],
-            params: vec![expected_trait_type],
+            params: vec![eq_param.id],
+            type_params: vec![eq_param],
             return_type: TypeStore::BOOLEAN,
         });
 
@@ -116,7 +117,6 @@ impl TypeStore {
         });
 
         assert_eq!(expected_method_type, eq_method_type);
-        assert_eq!(expected_trait_type, eq_trait_type);
 
         self.add_alias(eq_trait_type, "Eq".into());
         self.well_known.insert("Eq".into(), eq_trait_type);
@@ -166,7 +166,11 @@ impl TypeStore {
             name: name.clone(),
             ..Default::default()
         }));
-        TypeParam { name, id }
+        TypeParam {
+            name,
+            id,
+            constraints: None,
+        }
     }
     pub fn add_new_placeholder(&mut self) -> TypeId {
         self.add_unique(Type::Placeholder(Placeholder::default()))

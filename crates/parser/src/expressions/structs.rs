@@ -12,7 +12,11 @@ impl Parser<'_> {
         constructor: PathExpression,
     ) -> StructExpression {
         self.eat(&[Token::LBrace]);
-        let fields = self.parse_list(|p| p.parse_struct_expr_field(), Token::Comma, Token::RBrace);
+        let fields = self.parse_list(
+            |p| p.parse_struct_expr_field(),
+            Token::Comma,
+            &[Token::RBrace],
+        );
         let end_range = self.expect(Token::RBrace);
         let loc = Location::merge(constructor.loc(), self.localize(end_range));
         StructExpression {

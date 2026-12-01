@@ -151,7 +151,7 @@ impl Parser<'_> {
                 Some(ast::Identifier { text, loc })
             },
             Token::Comma,
-            Token::RParen,
+            &[Token::RParen],
         );
         let end_range = self.expect(Token::RParen);
         Some((args, self.localize(end_range)))

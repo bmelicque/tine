@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tine_ast as ast;
-use tine_common::locations::{Locatable, Location};
+use tine_common::{
+    diagnostics::DiagnosticKind,
+    locations::{Locatable, Location},
+};
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
 use tine_types::types;
@@ -25,7 +28,7 @@ impl TypeChecker {
         };
         let mut param_types = Vec::new();
         for param in params {
-            let ty = self.declare_type_param(param.clone());
+            let ty = self.declare_type_param(param.clone(), None);
             param_types.push(ty);
         }
         (ScopeGuard::new(self), param_types)
@@ -48,16 +51,20 @@ impl TypeChecker {
         self.with_scope(|checker| {
             let mut param_types = Vec::new();
             for param in params {
-                let ty = checker.declare_type_param(param.clone());
+                let ty = checker.declare_type_param(param.clone(), None);
                 param_types.push(ty);
             }
             (visit(checker, &param_types), param_types)
         })
     }
 
-    pub fn declare_type_param(&mut self, param: ast::Identifier) -> types::TypeParam {
+    pub fn declare_type_param(
+        &mut self,
+        param: ast::Identifier,
+        constraints: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
         let name = param.text;
-        let ty = self.add_type_param(name.clone());
+        let ty = self.add_constrained_type_param(name.clone(), constraints);
         let id = self.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
             name: name.clone(),
             ty: ty.id,
@@ -101,6 +108,15 @@ impl TypeChecker {
             dependencies,
             ..Default::default()
         })
+    }
+
+    pub fn trait_id(&self, type_: types::TypeId) -> Result<Option<types::TypeId>, DiagnosticKind> {
+        let (unwrapped, _) = self.unwrap_type(type_);
+        match self.resolve(unwrapped) {
+            types::Type::Trait(_) => Ok(Some(type_)),
+            types::Type::Unknown => Ok(None),
+            _ => Err(DiagnosticKind::ExpectedTrait),
+        }
     }
 }
 

@@ -77,6 +77,7 @@ pub enum DiagnosticKind {
     ExpectedToken {
         expected: Vec<String>,
     },
+    ExpectedTrait,
     ExpectedTuple {
         got: String,
     },
@@ -104,6 +105,10 @@ pub enum DiagnosticKind {
     InvalidTypeConstructor,
     IrrefutablePatternExpected,
     MethodIsPrivate(String),
+    MethodExistsButWrongConstraints {
+        host: String,
+        name: String,
+    },
     MismatchedBranchTypes {
         expected: String,
         got: String,
@@ -234,6 +239,7 @@ impl Display for DiagnosticKind {
                 "expected one of the following tokens: `{}`",
                 expected.join(", ")
             ),
+            Self::ExpectedTrait  => write!(f, "expected a trait"),
             Self::ExpectedTuple { got } => write!(f, "expected tuple but got type `{}`", got),
             Self::ExpectedTupleLikeBody => {
                 write!(f, "expected tuple-like body but got a struct-like body")
@@ -276,6 +282,7 @@ impl Display for DiagnosticKind {
             ),
             Self::IrrefutablePatternExpected => write!(f, "irrefutable pattern expected"),
             Self::MethodIsPrivate(s) => write!(f, "method `{}` is private", s),
+            Self::MethodExistsButWrongConstraints { host, name } => write!(f,"method '{name}' does exist on type `{host}` but its constraints were not satisfied"),
             Self::MismatchedBranchTypes { expected, got } => {
                 write!(
                     f,

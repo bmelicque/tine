@@ -73,6 +73,20 @@ impl Type {
         }
     }
 
+    pub fn as_param(&self) -> Option<&TypeParam> {
+        match self {
+            Self::Param(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn as_placeholder(&self) -> Option<&Placeholder> {
+        match self {
+            Self::Placeholder(t) => Some(t),
+            _ => None,
+        }
+    }
+
     /// Get a reactive's inner value
     pub fn unwrapped(&self) -> Option<TypeId> {
         match self {
@@ -113,6 +127,10 @@ impl Type {
 
     pub fn is_param_like(&self) -> bool {
         matches!(self, Type::Param(_) | Type::Placeholder(_) | Type::Trait(_))
+    }
+
+    pub fn is_trait(&self) -> bool {
+        matches!(self, Type::Trait(_))
     }
 
     pub fn as_params(&self) -> Option<&[TypeParam]> {
@@ -172,6 +190,7 @@ impl Into<Type> for FunctionType {
 pub struct TypeParam {
     pub name: String,
     pub id: TypeId,
+    pub constraints: Option<Vec<TypeId>>,
 }
 impl Into<Type> for TypeParam {
     fn into(self) -> Type {
