@@ -47,7 +47,9 @@ let strBox = Box { value: "hi" }
 `intBox` and `strBox` are both `Box`es, but `Box<int>` and `Box<str>` are different concrete types — `T` is filled in from the value provided, same inference as with generic functions.
 This means that, while they could both use methods implemented on `Box`, they cannot be used in place of one another if a concrete type is expected.
 
-## Concrete implementations
+## Implementations
+
+### Concrete implementations
 
 Sometimes, you might want to implement (or override) a method for a specific concrete type. This can be done with the `impl` block mentionned in the [structs](./structs.md#method-definitions-outside-of-the-struct) chapter.
 
@@ -64,6 +66,21 @@ impl MyCollection<int> {
 }
 ```
 
-## What's not covered here yet
+### Constrained implementations
 
-Generics currently have no way to constrain `T` to types that support specific behavior (e.g. "any type with an `area()` method") — that's planned, but not implemented. For now, a generic function's body can only do things that work for *any* possible type, without assuming anything more specific.
+You might also want to implement a method for a type that is still generic, but whose params implement a given behavior. This can be achieved by adding a `with` clause to the `impl` block.
+
+```tine
+struct MyCollection<T> {
+    // ...
+}
+
+impl MyCollection<T> with T: Eq {
+    fn allDifferent() -> bool {
+        // this method will be accessible for every `MyCollection` whose type
+        // argument implements `Eq`
+    }
+}
+```
+
+A `with` clause will define constrained type params that can be used as type args. Those definitions are separated by commas `,`, and different constraints on the same type are joined with `&`. For example: `with T, U: Eq, V: Eq & Hash`.
