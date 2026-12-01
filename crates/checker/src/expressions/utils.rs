@@ -44,6 +44,7 @@ impl TypeChecker {
         }
 
         let ty = self.symbols.get(method).ty;
+        let ty = self.add_host_params_for_static_methods(ty, host);
         let ty = method_substitutions.apply(&mut self.types, ty);
         let ty = sub.apply(&mut self.types, ty);
 
@@ -114,6 +115,18 @@ impl TypeChecker {
         constraints
             .into_iter()
             .all(|c| self.check_implements_trait(arg, c, true))
+    }
+
+    fn add_host_params_for_static_methods(
+        &mut self,
+        ty: types::TypeId,
+        host: types::TypeId,
+    ) -> types::TypeId {
+        let mut function = self.resolve(ty).as_function().unwrap().clone();
+        let host = self.resolve(host);
+        let host_params = host.as_params().unwrap_or(&[]).to_vec();
+        function.type_params = vec![host_params, function.type_params].concat();
+        self.intern(function)
     }
 
     fn list_methods_on_param(&self, p: types::TypeParam) -> Vec<MethodSymbolId> {
@@ -331,7 +344,10 @@ impl TypeChecker {
 
 #[cfg(test)]
 mod tests {
-    use tine_types::{store::TypeStore, types::FunctionType};
+    use tine_types::{
+        store::TypeStore,
+        types::{FunctionType, Type},
+    };
 
     use super::*;
 
@@ -352,8 +368,9 @@ mod tests {
             .find_method(int_option, "default", |_| true)
             .expect("expected to find a method!!")
             .expect("expected no error");
+        let type_ = tc.resolve(type_);
 
-        let expected = tc.intern(FunctionType {
+        let expected = Type::Function(FunctionType {
             type_params: vec![],
             params: vec![some_type],
             return_type: some_type,

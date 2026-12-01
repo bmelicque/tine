@@ -85,7 +85,8 @@ impl TypeChecker {
             self.error(DiagnosticKind::ExpectedFunctionGotType, segment.loc);
             return None;
         };
-        self.visit_static_method_path(sym.into(), segments)
+        let ty = self.symbol_type_id(sym);
+        self.visit_static_method_path(ty, segments)
     }
 
     fn visit_trait_path(

@@ -159,6 +159,7 @@ impl Substitutions {
             }
             Float => to,
             Function(mut f) => {
+                f.type_params.retain(|p| !self.table.contains_key(p));
                 f.params = f.params.into_iter().map(|p| self.apply(store, p)).collect();
                 f.return_type = self.apply(store, f.return_type);
                 store.add(f)

@@ -4,6 +4,7 @@ use tine_ast as ast;
 use tine_common::diagnostics::DiagnosticKind;
 use tine_ir as ir;
 use tine_symbols::symbols::{MethodReceiverKind, MethodSymbol, SymbolId};
+use tine_types::types;
 
 use crate::TypeChecker;
 
@@ -49,14 +50,13 @@ impl TypeChecker {
     /// (the one containing the method's name).
     pub(super) fn visit_static_method_path(
         &mut self,
-        host_symbol: SymbolId,
+        host: types::TypeId,
         mut segments: VecDeque<ast::PathSegment>,
     ) -> Option<ir::Expression> {
         let method_segment = segments.pop_front().unwrap();
         let method_name = method_segment.ident.as_str();
         let loc = method_segment.loc;
         self.assert_path_end(&segments).ok()?;
-        let host = self.symbol_type_id(host_symbol);
         let symbol = self.find_method(host, method_name, is_static);
         let Some(result) = symbol else {
             let member = method_segment.ident.as_str().to_string();
