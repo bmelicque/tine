@@ -23,7 +23,8 @@ impl TypeChecker {
             FloatLiteral(node) => Some(visit_float_literal(node).into()),
             Member(node) => self.visit_member_expression(node).map(Into::into),
             Function(node) => {
-                self.with_scope(|self_| self_.visit_function_expression(node, None).map(Into::into))
+                let mut self_ = self.with_local_scope();
+                self_.visit_function_expression(node, None).map(Into::into)
             }
             Identifier(node) => self.visit_identifier(node).map(Into::into),
             If(node) => self.visit_if_expression(node).map(Into::into),

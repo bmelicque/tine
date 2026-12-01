@@ -9,14 +9,6 @@ pub(super) struct TypeTest<'parser> {
 }
 
 #[cfg(test)]
-pub(super) fn parse_type(src: &str) -> Result<ast::Type, Vec<Diagnostic>> {
-    let mut parser = Parser::new(0, src);
-    match parser.parse_type() {
-        Some(ty) => Ok(ty),
-        _ => Err(parser.diagnostics),
-    }
-}
-
 pub(super) fn test_type(test: TypeTest) {
     let mut parser = Parser::new(0, test.input);
     let result = parser.parse_type();

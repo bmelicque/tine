@@ -48,14 +48,13 @@ impl TypeChecker {
             Some(params) => params,
             None => &vec![],
         };
-        self.with_scope(|checker| {
-            let mut param_types = Vec::new();
-            for param in params {
-                let ty = checker.declare_type_param(param.clone(), None);
-                param_types.push(ty);
-            }
-            (visit(checker, &param_types), param_types)
-        })
+        let mut self_ = self.with_local_scope();
+        let mut param_types = Vec::new();
+        for param in params {
+            let ty = self_.declare_type_param(param.clone(), None);
+            param_types.push(ty);
+        }
+        (visit(&mut self_, &param_types), param_types)
     }
 
     pub fn declare_type_param(

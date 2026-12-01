@@ -463,16 +463,6 @@ impl TypeChecker {
         self.can_be_coerced_into(got.ty(), expected, got_immutable)
     }
 
-    #[deprecated(note = "use `with_local_scope` instead")]
-    pub fn with_scope<F, T>(&mut self, f: F) -> T
-    where
-        F: FnOnce(&mut Self) -> T,
-    {
-        self.scopes.push(Scope::new());
-        let res = f(self);
-        self.drop_scope();
-        res
-    }
     pub fn with_local_scope(&mut self) -> ScopeGuard<'_> {
         self.scopes.push(Scope::new());
         ScopeGuard { tc: self }
