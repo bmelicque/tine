@@ -14,11 +14,11 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     let param_binders = derive_param_binders(&def.params, "Hash", loc);
 
     let stmts = match def.body.as_ref() {
-        Some(s) => derive_struct_body(s, at),
-        None => vec![IntLiteral::new(HASH_INIT, at).into()],
+        Some(s) => derive_struct_body(s, loc),
+        None => vec![IntLiteral::new(HASH_INIT, loc).into()],
     };
 
-    let method = method_definition(stmts, at);
+    let method = method_definition(stmts, loc);
 
     Implementation {
         loc,
@@ -50,11 +50,11 @@ pub fn derive_enum(def: &EnumDefinition, at: Location) -> Implementation {
     let param_binders = derive_param_binders(&def.params, "Hash", loc);
 
     let stmts = match def.items.as_ref() {
-        Some(s) => derive_enum_body(s, at),
-        None => vec![IntLiteral::new(HASH_INIT, at).into()],
+        Some(s) => derive_enum_body(s, loc),
+        None => vec![IntLiteral::new(HASH_INIT, loc).into()],
     };
 
-    let method = method_definition(stmts, at);
+    let method = method_definition(stmts, loc);
 
     Implementation {
         loc,

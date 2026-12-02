@@ -48,6 +48,7 @@ impl TypeStore {
         store.add_json();
         store.add_eq();
         store.add_hash();
+        store.add_map();
         store
     }
 
@@ -72,8 +73,8 @@ impl TypeStore {
     }
 
     fn add_result(&mut self) {
-        let ok_param = self.add_param("T".into());
-        let error_param = self.add_param("E".into());
+        let ok_param = self.add_param("T".into(), None);
+        let error_param = self.add_param("E".into(), None);
         let result_id = self.add_unique(EnumType {
             variants: vec![
                 Variant::new("Ok".into(), ok_param.id),
@@ -97,8 +98,8 @@ impl TypeStore {
     }
 
     fn add_eq(&mut self) {
-        let self_param = self.add_param("S".into());
-        let eq_param = self.add_param("T".into());
+        let self_param = self.add_param("S".into(), None);
+        let eq_param = self.add_param("T".into(), None);
 
         let expected_method_type = self.arena.len() as TypeId;
 
@@ -143,6 +144,20 @@ impl TypeStore {
         self.well_known.insert("Hash".into(), trait_type);
     }
 
+    fn add_map(&mut self) {
+        let eq_trait = self.well_known("Eq");
+        let hash_trait = self.well_known("Hash");
+        let key_param = self.add_param("K".into(), Some(vec![eq_trait, hash_trait]));
+        let value_param = self.add_param("V".into(), None);
+
+        let id = self.add_unique(StructType {
+            params: vec![key_param, value_param],
+            ..Default::default()
+        });
+        self.add_alias(id, "Map".to_string());
+        self.well_known.insert("Map".into(), id);
+    }
+
     pub fn get_next_id(&self) -> TypeId {
         self.arena.len() as TypeId
     }
@@ -182,7 +197,7 @@ impl TypeStore {
         self.arena.push(ty);
         (self.arena.len() - 1) as TypeId
     }
-    pub fn add_param(&mut self, name: String) -> TypeParam {
+    pub fn add_param(&mut self, name: String, constraints: Option<Vec<TypeId>>) -> TypeParam {
         let id = self.add_unique(Type::Param(TypeParam {
             name: name.clone(),
             ..Default::default()
@@ -190,7 +205,7 @@ impl TypeStore {
         TypeParam {
             name,
             id,
-            constraints: None,
+            constraints,
         }
     }
     pub fn add_new_placeholder(&mut self) -> TypeId {

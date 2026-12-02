@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Added macro expansion for `@derive(Eq)` for structs and enums
 - Added macro expansion for `@derive(Hash)` for structs and enums
 - Added support for generic constraints 
+- Added generic constraints for `Map<K: Hash & Eq, V>`
 - Added `Json` and `JsonObject` types to handle JSON
 
 ### Fixed

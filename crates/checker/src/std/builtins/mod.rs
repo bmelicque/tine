@@ -167,22 +167,20 @@ impl TypeChecker {
     }
 
     fn map_builtin(&mut self) {
-        let key_param = self.make_type_param("K");
-        let key_id = key_param.id;
-        let value_param = self.make_type_param("V");
-        let value_id = value_param.id;
-
-        let map_type = self.intern_unique(types::StructType {
-            params: vec![key_param, value_param],
-            ..Default::default()
-        });
+        let map_type_id = self.types.well_known("Map");
+        let map_type = self.resolve(map_type_id);
+        let map_type = map_type.as_struct().unwrap();
+        let key_id = map_type.params[0].id;
+        let value_id = map_type.params[1].id;
 
         let map_symbol = self.insert::<StructSymbolId>(StructSymbol {
             name: "Map".into(),
             public: true,
-            ty: map_type,
+            ty: map_type_id,
             ..Default::default()
         });
+
+        self.add_static_method(map_symbol, "new", vec![], &[], map_type_id);
 
         let return_type = self.option_type(value_id);
         self.add_method(map_symbol, "get", vec![key_id], &["key"], return_type);
