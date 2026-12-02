@@ -8,6 +8,7 @@ use crate::{substitutions::SubstitutionTable, TypeChecker};
 
 impl TypeChecker {
     pub fn visit_enum_definition(&mut self, node: ast::EnumDefinition) -> Vec<ir::Statement> {
+        self.visit_meta_attributes(node.meta);
         let Some(name) = node.name else {
             self.fallback_check_enum_body(node.items);
             return vec![];

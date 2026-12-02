@@ -2,6 +2,7 @@ mod assignments;
 mod common;
 mod enum_definitions;
 mod implementations;
+mod meta;
 mod struct_definitions;
 mod trait_definitions;
 mod variable_declarations;
