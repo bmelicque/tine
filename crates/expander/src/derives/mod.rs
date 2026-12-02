@@ -47,7 +47,7 @@ impl Expander {
             .into_iter()
             .filter_map(|arg| match arg.as_str() {
                 "Eq" => Some(eq::derive_enum(node, arg.loc)),
-                // "Hash" => Some(hash::derive_struct(body, arg.loc)),
+                "Hash" => Some(hash::derive_enum(node, arg.loc)),
                 _ => {
                     self.error(arg.loc, DiagnosticKind::UnknownDeriveArgument);
                     None

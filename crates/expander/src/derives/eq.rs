@@ -1,7 +1,9 @@
 use tine_ast::*;
 use tine_common::locations::Location;
 
-use crate::derives::common::{derive_implemented_type, derive_param_binders};
+use crate::derives::common::{
+    derive_implemented_type, derive_match_arm_pattern, derive_param_binders,
+};
 
 pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
     let loc = at.zeroed();
@@ -135,19 +137,6 @@ fn derive_match_arm_with_values(name: &str, body: &VariantBody, loc: Location) -
         pattern: Some(Box::new(pattern.into())),
         expression: expression.map(Box::new),
     }
-}
-/// `Variant(...args)`
-fn derive_match_arm_pattern(
-    variant_name: &str,
-    arg_prefix: &str,
-    arg_count: usize,
-    loc: Location,
-) -> Pattern {
-    let path = Identifier::new(variant_name.to_string(), loc).into();
-    let args = (0..arg_count)
-        .map(|i| Identifier::new(format!("{arg_prefix}{i}"), loc).into())
-        .collect();
-    Pattern::Call(CallPattern { loc, path, args })
 }
 
 /// `ai.eq(bi)`

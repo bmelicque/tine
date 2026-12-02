@@ -1,4 +1,4 @@
-use tine_ast::{Identifier, NamedType, ParamBinder, Type};
+use tine_ast::*;
 use tine_common::locations::Location;
 
 pub fn derive_implemented_type(
@@ -49,4 +49,18 @@ fn derive_param_binder(param: &Identifier, trait_: &str, loc: Location) -> Param
         param,
         constraints: Some(vec![constraint]),
     }
+}
+
+/// `Variant(...args)`
+pub fn derive_match_arm_pattern(
+    variant_name: &str,
+    arg_prefix: &str,
+    arg_count: usize,
+    loc: Location,
+) -> Pattern {
+    let path = Identifier::new(variant_name.to_string(), loc).into();
+    let args = (0..arg_count)
+        .map(|i| Identifier::new(format!("{arg_prefix}{i}"), loc).into())
+        .collect();
+    Pattern::Call(CallPattern { loc, path, args })
 }
