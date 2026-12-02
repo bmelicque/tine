@@ -30,7 +30,7 @@ impl TypeChecker {
         };
 
         let (fields, method_nodes) = split_struct_body(body);
-        let (mut self_, type_params) = self.with_type_params2(&node.params);
+        let (mut self_, type_params) = self.with_type_params(node.params);
 
         // Fields
         let this = self_.declare_temporary_type(&name, &type_params);

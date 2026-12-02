@@ -17,26 +17,19 @@ use crate::{
 impl TypeChecker {
     /// Create a local scope containing the given type params, then run the
     /// `visit` function inside that scope.
-    pub fn with_type_params2(
+    pub fn with_type_params(
         &mut self,
-        params: &Option<Vec<ast::Identifier>>,
+        params: Option<Vec<ast::ParamBinder>>,
     ) -> (ScopeGuard<'_>, Vec<types::TypeParam>) {
         self.scopes.push(Scope::new());
-        let params = match &params {
-            Some(params) => params,
-            None => &vec![],
-        };
-        let mut param_types = Vec::new();
-        for param in params {
-            let ty = self.declare_type_param(param.clone(), None);
-            param_types.push(ty);
-        }
+        let param_types = self.visit_param_binders(params);
         (ScopeGuard::new(self), param_types)
     }
 
     /// Create a local scope containing the given type params, then run the
     /// `visit` function inside that scope.
-    pub fn with_type_params<F, R>(
+    #[deprecated]
+    pub fn with_type_params_old<F, R>(
         &mut self,
         params: &Option<Vec<ast::Identifier>>,
         visit: F,

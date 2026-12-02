@@ -60,7 +60,7 @@ impl Parser<'_> {
         }
     }
 
-    fn parse_function_type_params(&mut self) -> Option<Vec<Identifier>> {
+    fn parse_function_type_params(&mut self) -> Option<Vec<ParamBinder>> {
         match self.tokens.peek() {
             Some((Ok(Token::Lt), _)) => Some(self.parse_type_params()),
             _ => None,

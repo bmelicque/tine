@@ -9,7 +9,7 @@ mod variable_declarations;
 use tine_ast as ast;
 use tine_ir as ir;
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types};
+use tine_types::types;
 
 use super::TypeChecker;
 
@@ -111,26 +111,29 @@ impl TypeChecker {
     }
 
     pub fn visit_type_alias(&mut self, node: ast::TypeAlias) {
-        let (ty, params) = if let Some(definition) = node.definition {
-            self.with_type_params(&node.params, |checker, _| checker.visit_type(definition))
-        } else {
-            (TypeStore::UNKNOWN, vec![])
+        let Some(definition) = node.definition else {
+            return;
         };
 
-        let ty = match params.len() {
+        let (mut self_, type_params) = self.with_type_params(node.params);
+        let ty = self_.visit_type(definition);
+
+        let ty = match type_params.len() {
             0 => ty,
-            _ => self.intern(types::GenericDef { params, def: ty }),
+            _ => self_.intern(types::GenericDef {
+                params: type_params,
+                def: ty,
+            }),
         };
 
-        if let Some(name) = node.name {
-            self.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
-                name: name.text.clone(),
-                ty,
-                defined_at: node.loc,
-                ..Default::default()
-            });
-            self.types.add_alias(ty, name.text);
-        }
+        let Some(name) = node.name else { return };
+        self_.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
+            name: name.text.clone(),
+            ty,
+            defined_at: node.loc,
+            ..Default::default()
+        });
+        self_.types.add_alias(ty, name.text);
     }
 }
 

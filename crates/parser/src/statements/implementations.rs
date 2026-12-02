@@ -3,7 +3,7 @@ use std::ops::Range;
 use tine_ast::*;
 use tine_common::{
     diagnostics::DiagnosticKind,
-    locations::{maybe_vec_loc, Locatable, Location},
+    locations::{Locatable, Location},
 };
 
 use crate::{tokens::Token, Parser};
@@ -14,7 +14,7 @@ impl Parser<'_> {
         let start_loc = self.localize(start_range);
 
         let implemented_type = self.parse_implemented_type();
-        let param_binders = self.maybe_parse_param_binders();
+        let param_binders = self.maybe_parse_trait_with_clause();
 
         let body = self.parse_implementation_body();
         let loc = match (&implemented_type, &body) {
@@ -42,38 +42,13 @@ impl Parser<'_> {
         }
     }
 
-    fn maybe_parse_param_binders(&mut self) -> Option<Vec<ParamBinder>> {
+    fn maybe_parse_trait_with_clause(&mut self) -> Option<Vec<ParamBinder>> {
         self.maybe_eat(|t| t.with())?.1;
 
         Some(self.parse_list(
             |self_| self_.parse_param_binder(),
             Token::Comma,
             &[Token::LBrace],
-        ))
-    }
-
-    fn parse_param_binder(&mut self) -> Option<ParamBinder> {
-        let identifier = self.maybe_parse_identifier()?;
-
-        let Some((_, colon_loc)) = self.maybe_eat(|t| t.colon()) else {
-            return Some(identifier.into());
-        };
-
-        let constraints = self.parse_param_constraints();
-        let last_loc = constraints.as_ref().and_then(|c| c.last()).map(|i| i.loc);
-        let loc = maybe_vec_loc(&[Some(identifier.loc), Some(colon_loc), last_loc]).unwrap();
-        Some(ParamBinder {
-            loc,
-            param: identifier,
-            constraints,
-        })
-    }
-
-    fn parse_param_constraints(&mut self) -> Option<Vec<Identifier>> {
-        Some(self.parse_list(
-            |self_| self_.maybe_parse_identifier(),
-            Token::And,
-            &[Token::Comma, Token::LBrace],
         ))
     }
 

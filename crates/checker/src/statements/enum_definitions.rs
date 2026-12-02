@@ -31,7 +31,7 @@ impl TypeChecker {
         };
 
         let (variants, method_nodes) = split_enum_body(items);
-        let (mut self_, type_params) = self.with_type_params2(&node.params);
+        let (mut self_, type_params) = self.with_type_params(node.params);
 
         // Variants
         let this = self_.declare_temporary_type(&name, &type_params);

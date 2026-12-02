@@ -30,4 +30,59 @@ impl TypeChecker {
         );
         param.id
     }
+
+    pub fn visit_param_binders(
+        &mut self,
+        binders: Option<Vec<ast::ParamBinder>>,
+    ) -> Vec<types::TypeParam> {
+        let Some(binders) = binders else {
+            return vec![];
+        };
+
+        binders
+            .into_iter()
+            .map(|binder| self.visit_param_binder(binder, None))
+            .collect()
+    }
+
+    pub fn visit_param_binder(
+        &mut self,
+        binder: ast::ParamBinder,
+        extra: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
+        self.check_duplicate_identifier(&binder.param);
+        let constraints = self.visit_binder_constraints(binder.constraints);
+        let constraints = match (constraints, extra) {
+            (Some(mut a), Some(b)) => {
+                a.extend(b);
+                Some(a)
+            }
+            (Some(a), None) | (None, Some(a)) => Some(a),
+            (None, None) => None,
+        };
+        self.declare_type_param(binder.param, constraints)
+    }
+
+    fn visit_binder_constraints(
+        &mut self,
+        constraints: Option<Vec<ast::Identifier>>,
+    ) -> Option<Vec<types::TypeId>> {
+        constraints?
+            .into_iter()
+            .filter_map(|c| self.visit_binder_constraint(c))
+            .collect::<Vec<_>>()
+            .into()
+    }
+
+    fn visit_binder_constraint(&mut self, constraint: ast::Identifier) -> Option<types::TypeId> {
+        let loc = constraint.loc;
+        let type_ = self.visit_named_type(constraint.into());
+        match self.trait_id(type_) {
+            Ok(t) => t,
+            Err(kind) => {
+                self.error(kind, loc);
+                None
+            }
+        }
+    }
 }

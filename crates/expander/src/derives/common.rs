@@ -3,7 +3,7 @@ use tine_common::locations::Location;
 
 pub fn derive_implemented_type(
     name: &Option<Identifier>,
-    params: &Option<Vec<Identifier>>,
+    params: &Option<Vec<ParamBinder>>,
     loc: Location,
 ) -> NamedType {
     let name = name.as_ref().unwrap();
@@ -15,11 +15,11 @@ pub fn derive_implemented_type(
     }
 }
 
-fn derive_type_args(params: &Option<Vec<Identifier>>, loc: Location) -> Option<Vec<Type>> {
+fn derive_type_args(params: &Option<Vec<ParamBinder>>, loc: Location) -> Option<Vec<Type>> {
     params
         .as_ref()?
         .iter()
-        .map(|param| derive_type_arg(param, loc).into())
+        .map(|param| derive_type_arg(&param.param, loc).into())
         .collect::<Vec<_>>()
         .into()
 }
@@ -29,14 +29,14 @@ fn derive_type_arg(param: &Identifier, loc: Location) -> Identifier {
 }
 
 pub fn derive_param_binders(
-    params: &Option<Vec<Identifier>>,
+    params: &Option<Vec<ParamBinder>>,
     trait_: &str,
     loc: Location,
 ) -> Option<Vec<ParamBinder>> {
     params
         .as_ref()?
         .iter()
-        .map(|param| derive_param_binder(param, trait_, loc))
+        .map(|param| derive_param_binder(&param.param, trait_, loc))
         .collect::<Vec<_>>()
         .into()
 }

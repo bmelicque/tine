@@ -77,18 +77,11 @@ impl Parser<'_> {
         self.localize(end_range)
     }
 
-    pub(super) fn parse_type_params(&mut self) -> Vec<ast::Identifier> {
+    pub(super) fn parse_type_params(&mut self) -> Vec<ast::ParamBinder> {
         self.eat(&[Token::Lt]);
-        let params = self.parse_list(|p| p.parse_type_param(), Token::Comma, &[Token::Gt]);
+        let params = self.parse_list(|p| p.parse_param_binder(), Token::Comma, &[Token::Gt]);
         self.expect(Token::Gt);
         params
-    }
-
-    fn parse_type_param(&mut self) -> Option<ast::Identifier> {
-        match self.tokens.peek() {
-            Some((Ok(Token::Ident(_)), _)) => Some(self.parse_identifier()),
-            _ => None,
-        }
     }
 
     pub(super) fn report_missing(&mut self, diagnostic: DiagnosticKind) -> Range<usize> {

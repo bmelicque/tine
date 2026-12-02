@@ -232,7 +232,7 @@ impl Token {
         }
     }
 
-    pub fn lcaret(&self) -> Option<Self> {
+    pub fn lt(&self) -> Option<Self> {
         match self {
             Token::Lt => Some(self.clone()),
             _ => None,

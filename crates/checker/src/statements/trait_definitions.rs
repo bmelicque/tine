@@ -25,7 +25,7 @@ impl TypeChecker {
         });
 
         let (methods, type_params) =
-            self.visit_trait_methods(symbol_id.into(), &node.params, node.methods);
+            self.visit_trait_methods(symbol_id.into(), node.params, node.methods);
 
         let trait_methods = methods
             .iter()
@@ -48,10 +48,10 @@ impl TypeChecker {
     fn visit_trait_methods(
         &mut self,
         owner: symbols::TypeSymbolId,
-        type_params: &Option<Vec<ast::Identifier>>,
+        type_params: Option<Vec<ast::ParamBinder>>,
         methods: Option<Vec<ast::TraitMethod>>,
     ) -> (Vec<symbols::MethodSymbolId>, Vec<types::TypeParam>) {
-        let (mut self_, type_params) = self.with_type_params2(type_params);
+        let (mut self_, type_params) = self.with_type_params(type_params);
         let methods = methods
             .unwrap_or(vec![])
             .into_iter()

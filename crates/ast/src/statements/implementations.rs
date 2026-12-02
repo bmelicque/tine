@@ -48,7 +48,7 @@ pub struct MethodDefinition {
     pub static_: bool,
     pub mut_: bool,
     pub name: Option<Identifier>,
-    pub type_params: Option<Vec<Identifier>>,
+    pub type_params: Option<Vec<ParamBinder>>,
     pub params: Option<FunctionParams>,
     pub return_type: Option<Type>,
     pub body: Option<Box<Expression>>,

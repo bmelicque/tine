@@ -21,7 +21,7 @@ pub struct MethodSignature<'method> {
     pub static_: bool,
     pub mut_: bool,
     pub name: &'method Option<ast::Identifier>,
-    pub type_params: &'method Option<Vec<ast::Identifier>>,
+    pub type_params: &'method Option<Vec<ast::ParamBinder>>,
     pub params: &'method Option<ast::FunctionParams>,
     pub return_type: &'method Option<ast::Type>,
 }
@@ -72,10 +72,15 @@ pub type MethodMap = HashMap<PtrKey<ast::MethodDefinition>, MethodSymbolId>;
 impl TypeChecker {
     pub(super) fn visit_implementation(&mut self, node: ast::Implementation) -> Vec<ir::Statement> {
         let mut self_ = self.with_local_scope();
-        self_.visit_param_binders(node.param_binders);
-        let Some((host, actual_type)) = self_.visit_impl_host(node.implemented_type) else {
+
+        let Some(host) = self_.visit_host_name(&node.implemented_type) else {
             return vec![];
         };
+        self_.visit_with_clause(host, node.param_binders);
+        let Some(actual_type) = self_.visit_impl_host(node.implemented_type) else {
+            return vec![];
+        };
+
         let mut self_ = self_.with_this(actual_type);
 
         let substitutions = self_.get_host_substitutions(host, actual_type);
@@ -96,67 +101,37 @@ impl TypeChecker {
             .collect()
     }
 
-    fn visit_param_binders(&mut self, binders: Option<Vec<ast::ParamBinder>>) {
-        let Some(binders) = binders else {
-            return;
-        };
-
-        for binder in binders {
-            self.visit_param_binder(binder)
-        }
-    }
-
-    fn visit_param_binder(&mut self, binder: ast::ParamBinder) {
-        self.check_duplicate_identifier(&binder.param);
-        let constraints = self.visit_binder_constraints(binder.constraints);
-        self.declare_type_param(binder.param, constraints);
-    }
-
-    fn visit_binder_constraints(
-        &mut self,
-        constraints: Option<Vec<ast::Identifier>>,
-    ) -> Option<Vec<types::TypeId>> {
-        constraints?
-            .into_iter()
-            .filter_map(|c| self.visit_binder_constraint(c))
-            .collect::<Vec<_>>()
-            .into()
-    }
-
-    fn visit_binder_constraint(&mut self, constraint: ast::Identifier) -> Option<types::TypeId> {
-        let loc = constraint.loc;
-        let type_ = self.visit_named_type(constraint.into());
-        match self.trait_id(type_) {
-            Ok(t) => t,
-            Err(kind) => {
-                self.error(kind, loc);
-                None
-            }
-        }
-    }
-
-    /// Visit the ast node representing the implementation's host.
-    ///
-    /// Returns (its location, its corresponding type symbol, its type id).
-    ///
-    /// Note that the type id could be different from the one present in the
-    /// symbol because of type arguments.
-    fn visit_impl_host(
-        &mut self,
-        host: Option<ast::NamedType>,
-    ) -> Option<(TypeSymbolId, types::TypeId)> {
-        let host = host?;
+    fn visit_host_name(&mut self, host: &Option<ast::NamedType>) -> Option<TypeSymbolId> {
+        let host = host.as_ref()?;
         let loc = host.loc;
 
         let Some(symbol) = self.get_symbol_id(host.name.as_str()) else {
-            let name = host.name.text;
+            let name = host.name.as_str().to_string();
             self.error(DiagnosticKind::CannotFindName { name }, loc);
             return None;
         };
-        let Some(symbol) = symbol.as_type_symbol_id() else {
+        let symbol = symbol.as_type_symbol_id();
+        if symbol.is_none() {
             self.error(DiagnosticKind::ExpectedTypeGotValue, loc);
-            return None;
-        };
+        }
+        symbol
+    }
+
+    fn visit_with_clause(&mut self, host: TypeSymbolId, params: Option<Vec<ast::ParamBinder>>) {
+        let Some(params) = params else { return };
+        let host_type = self.symbol_type_id(host);
+        let host_type = self.resolve(host_type);
+        let host_params = host_type.as_params().unwrap_or(&[]);
+
+        for (param, host_param) in params.into_iter().zip(host_params) {
+            self.visit_param_binder(param, host_param.constraints.clone());
+        }
+    }
+
+    /// Get the exact concrete type of the implemented host
+    fn visit_impl_host(&mut self, host: Option<ast::NamedType>) -> Option<types::TypeId> {
+        let host = host?;
+        let loc = host.loc;
 
         let receiver_type = self.visit_named_type(host);
 
@@ -164,7 +139,7 @@ impl TypeChecker {
             self.error(kind, loc);
         }
 
-        Some((symbol, receiver_type))
+        Some(receiver_type)
     }
     fn check_host_concreteness(
         &mut self,
@@ -232,7 +207,7 @@ impl TypeChecker {
             .type_params
             .iter()
             .flatten()
-            .map(|p| self.add_type_param(p.as_str().into()))
+            .map(|p| self.visit_param_binder(p.clone(), None))
             .collect();
         let (param_names, param_types) = node
             .params
@@ -369,7 +344,7 @@ impl TypeChecker {
     fn handle_method_type_params(
         &mut self,
         types: &Vec<types::TypeParam>,
-        nodes: Option<Vec<ast::Identifier>>,
+        nodes: Option<Vec<ast::ParamBinder>>,
     ) {
         types
             .into_iter()

@@ -7,7 +7,7 @@ use tine_macros::tree_struct;
 use crate::{
     nodes::{ast_enum, operator_enum},
     walk::PushNodes,
-    ElementExpression,
+    ElementExpression, ParamBinder,
 };
 
 use super::{types::Type, Loop, Pattern, Statement};
@@ -365,7 +365,7 @@ operator_enum!(UnaryOperator {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct FunctionExpression {
     pub name: Option<Identifier>,
-    pub type_params: Option<Vec<Identifier>>,
+    pub type_params: Option<Vec<ParamBinder>>,
     pub params: Option<FunctionParams>,
     pub return_type: Option<Type>,
     #[child]

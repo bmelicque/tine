@@ -136,12 +136,6 @@ pub struct TraitSymbolId(pub(crate) usize);
 pub struct MemberSymbolId(pub(crate) usize);
 impl_as_id!(MemberSymbolId, Member, as_member);
 
-#[derive(Debug, EnumFrom, Clone)]
-pub enum TypeSymbol {
-    Enum(EnumSymbol),
-    Struct(StructSymbol),
-}
-
 #[derive(Debug, Default, Clone)]
 pub struct VariableSymbol {
     pub name: String,
