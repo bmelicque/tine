@@ -129,17 +129,11 @@ export class Json {
 
 	asObject() {
 		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
-		return isObject ? Option.Some(new JsonObject(this.data)) : Option.None;
-	}
-}
-
-export class JsonObject {
-	constructor(object) {
-		this.object = object;
+		return isObject ? Option.Some(new JsonObject(this.data)) : Option.None();
 	}
 
 	get(field) {
-		return this.object.hasOwnProperty(field) ? Option.Some(new Json(this.object[field])) : Option.None();
+		return this.data.hasOwnProperty(field) ? Option.Some(new Json(this.data[field])) : Option.None();
 	}
 }
 
@@ -252,9 +246,12 @@ export function hashInt(value) {
 }
 
 // Handling floats: use TypedArrays to handle a f64 as two i32.
-const floatBuffer = new Float64Array(1);
-const intView = new Int32Array(floatBuffer.buffer);
+let floatBuffer, intView;
 export function hashFloat(n) {
+	if (floatBuffer === undefined) {
+		floatBuffer = new Float64Array(1);
+		intView = new Int32Array(floatBuffer.buffer);
+	}
 	floatBuffer[0] = n;
 	return hashCombine(intView[0], intView[1]);
 }

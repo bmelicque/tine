@@ -27,6 +27,8 @@ impl WellknownSymbols {
         self.array(symbols);
         self.functions(symbols);
 
+        self.json(symbols);
+
         self.eq_trait(symbols);
         self.hash_trait(symbols);
     }
@@ -87,6 +89,17 @@ impl WellknownSymbols {
             let expr = member(ident_from_str("console").into(), "log");
             self.identifiers.insert(s.into(), expr.into());
         }
+    }
+
+    fn json(&mut self, symbols: &SymbolTable) {
+        let Some(symbol) = symbols.find_id::<StructSymbolId, _>(|s| {
+            s.defined_at.module() == 0 && s.name() == "JsonObject"
+        }) else {
+            return;
+        };
+
+        let expr = ident_from_str("Json").into();
+        self.identifiers.insert(symbol.into(), expr);
     }
 
     fn eq_trait(&mut self, symbols: &SymbolTable) {

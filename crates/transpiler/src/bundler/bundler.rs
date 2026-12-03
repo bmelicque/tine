@@ -58,7 +58,7 @@ pub fn bundle_entry(
                     if_return: false,
                     collapse_vars: false,
                     reduce_vars: false,
-                    side_effects: false,
+                    side_effects: true,
                     ..Default::default()
                 }),
                 mangle: None,
@@ -73,6 +73,7 @@ pub fn bundle_entry(
         };
         for bundle in bundles {
             let top_level_mark = Mark::fresh(Mark::root());
+            let unresolved_mark = Mark::fresh(Mark::root());
 
             let mut module = bundle.module;
             module.visit_mut_with(&mut resolver(unresolved_mark, top_level_mark, false));
