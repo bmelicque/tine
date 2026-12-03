@@ -287,6 +287,11 @@ impl TypeChecker {
             return None;
         };
         let expected = self_.infer(expected)?;
+        let got = {
+            let mut got = got;
+            self_.infer_back_expression(&mut got);
+            got
+        };
         substitutions.unify(&mut self_, expected, ty, loc);
         Some(got)
     }
