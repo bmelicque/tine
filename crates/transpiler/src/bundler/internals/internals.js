@@ -323,6 +323,10 @@ export class Map {
 		this._resize(capacity);
 	}
 
+	static new() {
+		return new Map();
+	}
+
 	/**
 	 * Resize the whole map (also clears it)
 	 * @param {number} capacity should be a power of two
