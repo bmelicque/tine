@@ -4,7 +4,9 @@ use tine_ir as ir;
 use tine_symbols::symbols::*;
 
 use crate::codegen::{
-    statements::types::utils::this_assignment, utils::ident_from_str, CodeGenerator,
+    statements::types::utils::this_assignment,
+    utils::{ident_from_str, safe_ident_from_str},
+    CodeGenerator,
 };
 
 impl CodeGenerator<'_, '_> {
@@ -28,7 +30,7 @@ impl CodeGenerator<'_, '_> {
 
         let name = &self.symbols.get(node.symbol).name;
         swc::ClassDecl {
-            ident: ident_from_str(name),
+            ident: safe_ident_from_str(name),
             declare: false,
             class: Box::new(class),
         }
@@ -42,7 +44,7 @@ impl CodeGenerator<'_, '_> {
                 swc::ParamOrTsParamProp::Param(swc::Param {
                     span: DUMMY_SP,
                     decorators: vec![],
-                    pat: swc::Pat::Ident(ident_from_str(name).into()),
+                    pat: swc::Pat::Ident(safe_ident_from_str(name).into()),
                 })
             })
             .collect();
@@ -52,7 +54,7 @@ impl CodeGenerator<'_, '_> {
                 .into_iter()
                 .map(|symbol| {
                     let name = &self.symbols.get(*symbol).name;
-                    this_assignment(ident_from_str(name), ident_from_str(name).into())
+                    this_assignment(ident_from_str(name), safe_ident_from_str(name).into())
                 })
                 .collect(),
             ..Default::default()

@@ -1,5 +1,5 @@
 use crate::codegen::{
-    utils::{ident_from_str, member},
+    utils::{member, safe_ident_from_str},
     CodeGenerator,
 };
 use swc_common::DUMMY_SP;
@@ -23,7 +23,7 @@ impl CodeGenerator<'_, '_> {
     ) -> swc::Stmt {
         let name = &self.symbols.get(name).name;
         swc::Stmt::Decl(swc::Decl::Fn(swc::FnDecl {
-            ident: ident_from_str(name),
+            ident: safe_ident_from_str(name),
             declare: false,
             function: Box::new(self.handle_function(node.params, node.body)),
         }))
@@ -67,7 +67,7 @@ impl CodeGenerator<'_, '_> {
             .map(|p| swc::Param {
                 span: DUMMY_SP,
                 decorators: vec![],
-                pat: swc::Pat::Ident(ident_from_str(&self.symbols.get(p.1).name).into()),
+                pat: swc::Pat::Ident(safe_ident_from_str(&self.symbols.get(p.1).name).into()),
             })
             .collect();
 

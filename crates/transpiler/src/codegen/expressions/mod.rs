@@ -11,7 +11,9 @@ use crate::{
     codegen::{
         expressions::utils::{assign_if_last_expressions, ident_to_declaration},
         statements::types::enums::TAG_SYMBOL,
-        utils::{call, create_str, internal_construct, internal_method_call, member},
+        utils::{
+            call, create_str, internal_construct, internal_method_call, member, safe_ident_from_str,
+        },
     },
     ownership_analyser::OwnershipAction,
 };
@@ -161,7 +163,7 @@ impl CodeGenerator<'_, '_> {
             .map(|param| {
                 let name = &self.symbols.get(param.1).name;
                 swc::Pat::Ident(swc::BindingIdent {
-                    id: ident_from_str(name),
+                    id: safe_ident_from_str(name),
                     type_ann: None,
                 })
             })
@@ -193,7 +195,7 @@ impl CodeGenerator<'_, '_> {
         let name = self.symbols.get_symbol(symbol).name();
         match self.is_from_std(symbol) {
             true => member(ident_from_str("$").into(), name).into(),
-            false => swc::Expr::Ident(ident_from_str(name)),
+            false => swc::Expr::Ident(safe_ident_from_str(name)),
         }
     }
 
@@ -215,7 +217,7 @@ impl CodeGenerator<'_, '_> {
         let variant_name = &variant.name;
         let callee = swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
             span: DUMMY_SP,
-            obj: Box::new(ident_from_str(enum_name).into()),
+            obj: Box::new(safe_ident_from_str(enum_name).into()),
             prop: swc::MemberProp::Ident(ident_from_str(variant_name).into()),
         })));
 
@@ -459,7 +461,7 @@ impl CodeGenerator<'_, '_> {
             self.generate_constructor_name(constructor.into(), &ty_args)
         } else {
             let name = self.symbol_name(constructor);
-            swc::Expr::Ident(ident_from_str(name))
+            swc::Expr::Ident(safe_ident_from_str(name))
         }
     }
 }

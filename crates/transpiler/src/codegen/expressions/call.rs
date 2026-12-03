@@ -5,7 +5,7 @@ use tine_symbols::symbols::*;
 use crate::{
     codegen::{
         expressions::ExpressionResult,
-        utils::{call, ident_from_str, member},
+        utils::{call, member, safe_ident_from_str},
         CodeGenerator,
     },
     ownership_analyser::OwnershipAction,
@@ -74,7 +74,7 @@ impl CodeGenerator<'_, '_> {
 
     fn handle_identifier_callee(&mut self, s: SymbolId) -> swc::Expr {
         let name = self.symbols.get_symbol(s).name();
-        ident_from_str(name).into()
+        safe_ident_from_str(name).into()
     }
 
     fn handle_call_args(&mut self, args: Vec<ir::Expression>) -> (Vec<swc::Stmt>, Vec<swc::Expr>) {

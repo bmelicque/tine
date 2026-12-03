@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Fixed codegen for variants and static method calls
 - Fixed codegen for std names like `Result`
 - Fixed codegen for static methods
+- Fixed codegen sanatization for identifiers
 - Fixed `str` methods codegen
 - Fixed syntax coloring for enum definitions
 
