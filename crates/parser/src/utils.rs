@@ -12,26 +12,33 @@ impl Parser<'_> {
         }
     }
 
+    pub(super) fn skip_new_lines(&mut self) {
+        while let Some((Ok(Token::Newline), _)) = self.tokens.peek() {
+            self.tokens.next();
+        }
+    }
+
     /// Parse a list of elements, separated by `separator` then an optional newline.
     /// Parsing stops right before it finds a `terminator` token, without consuming it.
     pub(super) fn parse_list<F, R>(
         &mut self,
         parser: F,
         separator: Token,
-        terminator: Token,
+        terminator: &[Token],
     ) -> Vec<R>
     where
         F: Fn(&mut Parser<'_>) -> Option<R>,
     {
         let mut elements = Vec::new();
-        let recover_before = [Token::Newline, separator.clone(), terminator.clone()];
+        let recover_before =
+            vec![vec![Token::Newline, separator.clone()], terminator.to_vec()].concat();
 
         while let Some((Ok(token), range)) = self.tokens.peek().cloned() {
             match token.clone() {
                 Token::Newline => {
                     self.tokens.next();
                 }
-                t if t == terminator => break,
+                t if terminator.contains(&t) => break,
                 t if t == separator => {
                     let loc = self.localize(range.clone());
                     let error = DiagnosticKind::UnexpectedToken {
@@ -70,18 +77,11 @@ impl Parser<'_> {
         self.localize(end_range)
     }
 
-    pub(super) fn parse_type_params(&mut self) -> Vec<ast::Identifier> {
+    pub(super) fn parse_type_params(&mut self) -> Vec<ast::ParamBinder> {
         self.eat(&[Token::Lt]);
-        let params = self.parse_list(|p| p.parse_type_param(), Token::Comma, Token::Gt);
+        let params = self.parse_list(|p| p.parse_param_binder(), Token::Comma, &[Token::Gt]);
         self.expect(Token::Gt);
         params
-    }
-
-    fn parse_type_param(&mut self) -> Option<ast::Identifier> {
-        match self.tokens.peek() {
-            Some((Ok(Token::Ident(_)), _)) => Some(self.parse_identifier()),
-            _ => None,
-        }
     }
 
     pub(super) fn report_missing(&mut self, diagnostic: DiagnosticKind) -> Range<usize> {

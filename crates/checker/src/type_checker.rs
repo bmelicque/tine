@@ -14,10 +14,7 @@ use tine_parser::ProjectParser;
 use tine_symbols::{symbols::*, table::*};
 use tine_types::{store::TypeStore, types};
 
-use crate::{
-    loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader},
-    substitutions::Substitutions,
-};
+use crate::loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader};
 
 #[derive(Debug, Default)]
 pub struct CheckResult {
@@ -167,6 +164,7 @@ pub struct TypeChecker {
     pub(crate) this: Vec<types::TypeId>,
     pub(crate) mutable_this: Option<bool>,
     pub(crate) placeholders: HashMap<types::Placeholder, types::TypeId>,
+    pub(crate) placeholder_traits: HashMap<types::Placeholder, Vec<types::TypeId>>,
     pub(crate) binding_expectation: Option<types::TypeId>,
 
     pub(super) loader: Box<dyn ModuleLoader>,
@@ -186,6 +184,7 @@ impl TypeChecker {
             this: vec![],
             mutable_this: None,
             placeholders: HashMap::new(),
+            placeholder_traits: HashMap::new(),
             binding_expectation: None,
 
             loader: Box::new(MockLoader),
@@ -272,14 +271,39 @@ impl TypeChecker {
     pub fn add_type_param(&mut self, name: String) -> types::TypeParam {
         let param = types::TypeParam {
             name: name.clone(),
-            id: 0,
+            ..Default::default()
         };
         let id = self.intern_unique(param);
-        types::TypeParam { name, id }
+        types::TypeParam {
+            name,
+            id,
+            constraints: None,
+        }
+    }
+    pub fn add_constrained_type_param(
+        &mut self,
+        name: String,
+        constraints: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
+        let mut param = types::TypeParam {
+            name: name.clone(),
+            constraints,
+            ..Default::default()
+        };
+        param.id = self.intern_unique(param.clone());
+        param
     }
 
     pub fn resolve(&self, id: types::TypeId) -> types::Type {
         self.types.get(id).clone()
+    }
+
+    pub fn auto_deref(&self, id: types::TypeId) -> types::TypeId {
+        match self.resolve(id) {
+            types::Type::Signal(ty) => ty.inner,
+            types::Type::Listener(ty) => ty.inner,
+            _ => id,
+        }
     }
 
     pub fn symbol_type_id<S>(&self, symbol: S) -> types::TypeId
@@ -356,43 +380,48 @@ impl TypeChecker {
             .find(|s| s.name() == name)
     }
 
-    pub fn can_be_assigned_to(
+    /// Check if 'got' type can be coerced into 'expected' type.
+    ///
+    /// This is used for assignments and call arguments.
+    pub fn can_be_coerced_into(
         &mut self,
-        got: types::TypeId,
+        got_id: types::TypeId,
         expected_id: types::TypeId,
         got_immutable: bool,
     ) -> bool {
-        let actual = self.types.get(got).clone();
+        let got = self.types.get(got_id).clone();
         let expected = self.types.get(expected_id).clone();
         use types::Type::*;
-        match (expected, actual) {
+        match (expected, got) {
             (Unknown, _) | (_, Unknown) => true,
 
             (Placeholder(p), _) => match self.placeholders.get(&p).cloned() {
-                Some(t) => self.can_be_assigned_to(got, t, got_immutable),
+                Some(t) => self.can_be_coerced_into(got_id, t, got_immutable),
                 None => {
-                    self.placeholders.insert(p, got);
+                    self.placeholders.insert(p, got_id);
                     true
                 }
             },
 
             (_, Placeholder(p)) => match self.placeholders.get(&p).cloned() {
-                Some(t) => self.can_be_assigned_to(t, expected_id, got_immutable),
+                Some(t) => self.can_be_coerced_into(t, expected_id, got_immutable),
                 None => {
                     self.placeholders.insert(p, expected_id);
                     true
                 }
             },
 
-            (Trait(_), _) => self.implements_trait(got, expected_id, got_immutable),
+            (Trait(_), _) => self.check_implements_trait(got_id, expected_id, got_immutable),
             (Ref(r), _) if matches!(self.types.get(r.inner), Trait(_)) => {
-                self.implements_trait(got, expected_id, got_immutable)
+                self.check_implements_trait(got_id, expected_id, got_immutable)
             }
-            (Ref(e), Ref(a)) => e
-                .args
-                .iter()
-                .zip(&a.args)
-                .all(|(e, a)| self.can_be_assigned_to(*a, *e, got_immutable)),
+            (Ref(e), Ref(a)) => {
+                a.args.len() == e.args.len()
+                    && e.args
+                        .iter()
+                        .zip(&a.args)
+                        .all(|(e, a)| self.can_be_coerced_into(*a, *e, got_immutable))
+            }
             (e, Ref(a)) if e.is_generic() => a.inner == expected_id,
             (Float, Integer) => true,
 
@@ -401,9 +430,9 @@ impl TypeChecker {
                     .params
                     .into_iter()
                     .zip(actual.params)
-                    .all(|(e, a)| self.can_be_assigned_to(a, e, got_immutable));
+                    .all(|(e, a)| self.can_be_coerced_into(a, e, got_immutable));
                 params_ok
-                    && self.can_be_assigned_to(
+                    && self.can_be_coerced_into(
                         actual.return_type,
                         expected.return_type,
                         got_immutable,
@@ -417,12 +446,12 @@ impl TypeChecker {
                 e.elements
                     .into_iter()
                     .zip(a.elements)
-                    .all(|(e, a)| self.can_be_assigned_to(a, e, got_immutable))
+                    .all(|(e, a)| self.can_be_coerced_into(a, e, got_immutable))
             }
 
             (Param(_), _) => true,
 
-            (_, _) => got == expected_id,
+            (_, _) => got_id == expected_id,
         }
     }
     pub fn can_expr_be_assigned_to(
@@ -431,18 +460,9 @@ impl TypeChecker {
         got: &ir::Expression,
     ) -> bool {
         let got_immutable = self.is_mutable(&got) == Some(false);
-        self.can_be_assigned_to(got.ty(), expected, got_immutable)
+        self.can_be_coerced_into(got.ty(), expected, got_immutable)
     }
 
-    pub fn with_scope<F, T>(&mut self, f: F) -> T
-    where
-        F: FnOnce(&mut Self) -> T,
-    {
-        self.scopes.push(Scope::new());
-        let res = f(self);
-        self.drop_scope();
-        res
-    }
     pub fn with_local_scope(&mut self) -> ScopeGuard<'_> {
         self.scopes.push(Scope::new());
         ScopeGuard { tc: self }
@@ -587,62 +607,6 @@ impl TypeChecker {
                     !symbol.defined_at().is_within(expr.loc())
                 }),
         )
-    }
-
-    pub(super) fn implements_trait(
-        &mut self,
-        ty: types::TypeId,
-        expected_trait_id: types::TypeId,
-        got_immutable: bool,
-    ) -> bool {
-        let (trait_id, trait_subs) = self.unwrap_type(expected_trait_id);
-
-        let types::Type::Trait(expected_trait) = self.types.get(trait_id).clone() else {
-            return false;
-        };
-
-        if expected_trait.methods.is_empty() {
-            return true;
-        }
-
-        let Some(type_symbol) = self.resolve_type_symbol(ty) else {
-            return false;
-        };
-
-        let mut methods = self.symbol_methods(type_symbol).to_vec();
-
-        methods.retain(|m| self.is_visible((*m).into()));
-
-        if got_immutable {
-            methods.retain(|m| !self.symbols.get(*m).is_mutating());
-        }
-
-        let got = methods
-            .into_iter()
-            .map(|m| {
-                let symbol = self.symbols.get(m);
-                types::TraitMethod {
-                    self_type: None,
-                    name: symbol.name.clone(),
-                    def: symbol.ty,
-                }
-            })
-            .collect::<Vec<_>>();
-
-        expected_trait.methods.iter().all(|method| {
-            let mut expected = method.clone();
-
-            expected.def = trait_subs.apply(&mut self.types, expected.def);
-
-            if let Some(self_type) = &expected.self_type {
-                let self_subs = Substitutions::with_initial(&[self_type.clone()], &[ty]);
-
-                expected.def = self_subs.apply(&mut self.types, expected.def);
-                expected.self_type = None;
-            }
-
-            got.contains(&expected)
-        })
     }
 
     pub(super) fn find_export(&self, module: ModuleId, name: &str) -> Option<SymbolId> {

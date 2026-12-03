@@ -5,7 +5,7 @@ use tine_symbols::symbols::VariantSymbolId;
 
 use crate::codegen::{
     statements::types::enums::TAG_SYMBOL,
-    utils::{create_num, ident_from_str, index, member},
+    utils::{create_num, ident_from_str, index, member, safe_ident_from_str},
     CodeGenerator,
 };
 
@@ -114,7 +114,7 @@ impl CodeGenerator<'_, '_> {
     fn handle_identifier_pattern(&mut self, pattern: ir::Identifier) -> PatternResult {
         let test = None;
         let name = self.symbols.get_symbol(pattern.symbol).name();
-        let decl = Some(ident_from_str(name).into());
+        let decl = Some(safe_ident_from_str(name).into());
         PatternResult { test, decl }
     }
 

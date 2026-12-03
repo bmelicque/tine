@@ -4,6 +4,30 @@ All meaningful changes to this project will be written here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
+## [0.3.0] - 2026-12-03
+
+### Added
+
+- Added self-referencing types
+- Added macro expansion for `@derive(Eq)` for structs and enums
+- Added macro expansion for `@derive(Hash)` for structs and enums
+- Added support for generic constraints 
+- Added generic constraints for `Map<K: Hash & Eq, V>`
+- Added `Json` and `JsonObject` types to handle JSON
+
+### Fixed
+
+- Fixed binary types parsing
+- Fixed match expression with diverging blocks
+- Fixed missing error on variable declarations, if init value does not match type hint
+- Fixed type inference
+- Fixed codegen for variants and static method calls
+- Fixed codegen for std names like `Result`
+- Fixed codegen for static methods
+- Fixed codegen sanatization for identifiers
+- Fixed `str` methods codegen
+- Fixed syntax coloring for enum definitions
+
 ## [0.2.0] - 2026-11-15
 
 ### Added

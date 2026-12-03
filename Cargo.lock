@@ -2029,7 +2029,7 @@ dependencies = [
 
 [[package]]
 name = "tine_ast"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ordered-float",
  "paste",
@@ -2039,7 +2039,7 @@ dependencies = [
 
 [[package]]
 name = "tine_checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "ordered-float",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "tine_cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2062,30 +2062,32 @@ dependencies = [
  "notify-debouncer-mini",
  "tine_checker",
  "tine_common",
+ "tine_expander",
  "tine_parser",
  "tine_transpiler",
 ]
 
 [[package]]
 name = "tine_common"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tine_macros",
 ]
 
 [[package]]
 name = "tine_expander"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "ordered-float",
  "tine_ast",
  "tine_common",
+ "tine_parser",
 ]
 
 [[package]]
 name = "tine_ir"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ordered-float",
  "paste",
@@ -2098,7 +2100,7 @@ dependencies = [
 
 [[package]]
 name = "tine_macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "convert_case",
  "proc-macro2",
@@ -2108,7 +2110,7 @@ dependencies = [
 
 [[package]]
 name = "tine_parser"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "logos",
@@ -2119,13 +2121,14 @@ dependencies = [
 
 [[package]]
 name = "tine_server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "dashmap 6.1.0",
  "swc_common",
  "tine_checker",
  "tine_common",
+ "tine_expander",
  "tine_parser",
  "tine_symbols",
  "tine_types",
@@ -2136,7 +2139,7 @@ dependencies = [
 
 [[package]]
 name = "tine_symbols"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tine_common",
  "tine_macros",
@@ -2145,7 +2148,7 @@ dependencies = [
 
 [[package]]
 name = "tine_transpiler"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "ordered-float",
@@ -2168,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "tine_types"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tine_common",
 ]

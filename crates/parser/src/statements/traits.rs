@@ -55,7 +55,7 @@ impl Parser<'_> {
         let methods = self.parse_list(
             |p| p.maybe_parse_method_signature(),
             Token::Comma,
-            Token::RBrace,
+            &[Token::RBrace],
         );
 
         let end_range = self.expect(Token::RBrace);
@@ -121,17 +121,6 @@ impl Parser<'_> {
                 Some(ast::Identifier { text, loc })
             },
             recover_at,
-        )
-        .ok()?
-    }
-
-    fn maybe_parse_type_params(&mut self) -> Option<Vec<ast::Identifier>> {
-        self.try_parse(
-            |self_| {
-                self_.maybe_is(|t| matches!(t, Token::Lt)).then_some(())?;
-                Some(self_.parse_type_params())
-            },
-            |t| matches!(t, Token::LParen | Token::Newline | Token::RBrace),
         )
         .ok()?
     }
@@ -215,7 +204,7 @@ mod tests {
 
         let params = trait_def.params.expect("expected type parameters");
         assert_eq!(params.len(), 1);
-        assert_eq!(params[0].text, "T");
+        assert_eq!(params[0].param.text, "T");
     }
 
     #[test]
@@ -331,7 +320,7 @@ mod tests {
             .expect("expected method type parameters");
 
         assert_eq!(type_params.len(), 1);
-        assert_eq!(type_params[0].text, "T");
+        assert_eq!(type_params[0].param.text, "T");
         assert!(method.params.is_some());
         assert!(method.return_annotation.is_some());
     }

@@ -15,11 +15,18 @@ impl CodeGenerator<'_, '_> {
         methods
             .into_iter()
             .map(|m| self.get_method_receiver_args(*m))
+            .filter(|args| !self.contains_param_like(args))
             .collect::<HashSet<_>>()
             .into_iter()
             .map(|args| args_to_string(&args))
             .map(|s| child_class_decl(s))
             .collect()
+    }
+
+    fn contains_param_like(&self, types: &[TypeId]) -> bool {
+        types
+            .into_iter()
+            .any(|t| self.types.get(*t).is_param_like())
     }
 
     fn get_method_receiver_args(&self, method: MethodSymbolId) -> Vec<TypeId> {

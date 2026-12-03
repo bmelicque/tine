@@ -21,7 +21,7 @@ pub struct MethodSignature<'method> {
     pub static_: bool,
     pub mut_: bool,
     pub name: &'method Option<ast::Identifier>,
-    pub type_params: &'method Option<Vec<ast::Identifier>>,
+    pub type_params: &'method Option<Vec<ast::ParamBinder>>,
     pub params: &'method Option<ast::FunctionParams>,
     pub return_type: &'method Option<ast::Type>,
 }
@@ -71,53 +71,89 @@ pub type MethodMap = HashMap<PtrKey<ast::MethodDefinition>, MethodSymbolId>;
 
 impl TypeChecker {
     pub(super) fn visit_implementation(&mut self, node: ast::Implementation) -> Vec<ir::Statement> {
-        let Some((host, actual_type)) = self.visit_impl_host(node.implemented_type) else {
+        let mut self_ = self.with_local_scope();
+
+        let Some(host) = self_.visit_host_name(&node.implemented_type) else {
             return vec![];
         };
-        let mut tc = self.with_this(actual_type);
+        self_.visit_with_clause(host, node.param_binders);
+        let Some(actual_type) = self_.visit_impl_host(node.implemented_type) else {
+            return vec![];
+        };
 
-        let substitutions = tc.get_host_substitutions(host, actual_type);
+        let mut self_ = self_.with_this(actual_type);
+
+        let substitutions = self_.get_host_substitutions(host, actual_type);
 
         let Some(body) = node.body else {
             return vec![];
         };
 
-        let methods = tc.infer_method_symbols(&body.items, host, substitutions.table());
-        tc.symbol_methods_mut(host)
+        let methods = self_.infer_method_symbols(&body.items, host, substitutions.table());
+        self_
+            .symbol_methods_mut(host)
             .extend(methods.values().copied());
 
-        tc.visit_methods(&body.items, methods)
+        self_
+            .visit_methods(&body.items, methods)
             .into_iter()
             .map(Into::into)
             .collect()
     }
 
-    /// Visit the ast node representing the implementation's host.
-    ///
-    /// Returns (its location, its corresponding type symbol, its type id).
-    ///
-    /// Note that the type id could be different from the one present in the
-    /// symbol because of type arguments.
-    fn visit_impl_host(
-        &mut self,
-        host: Option<ast::NamedType>,
-    ) -> Option<(TypeSymbolId, types::TypeId)> {
-        let host = host?;
+    fn visit_host_name(&mut self, host: &Option<ast::NamedType>) -> Option<TypeSymbolId> {
+        let host = host.as_ref()?;
         let loc = host.loc;
 
         let Some(symbol) = self.get_symbol_id(host.name.as_str()) else {
-            let name = host.name.text;
+            let name = host.name.as_str().to_string();
             self.error(DiagnosticKind::CannotFindName { name }, loc);
             return None;
         };
-        let Some(symbol) = symbol.as_type_symbol_id() else {
+        let symbol = symbol.as_type_symbol_id();
+        if symbol.is_none() {
             self.error(DiagnosticKind::ExpectedTypeGotValue, loc);
-            return None;
-        };
+        }
+        symbol
+    }
+
+    fn visit_with_clause(&mut self, host: TypeSymbolId, params: Option<Vec<ast::ParamBinder>>) {
+        let Some(params) = params else { return };
+        let host_type = self.symbol_type_id(host);
+        let host_type = self.resolve(host_type);
+        let host_params = host_type.as_params().unwrap_or(&[]);
+
+        for (param, host_param) in params.into_iter().zip(host_params) {
+            self.visit_param_binder(param, host_param.constraints.clone());
+        }
+    }
+
+    /// Get the exact concrete type of the implemented host
+    fn visit_impl_host(&mut self, host: Option<ast::NamedType>) -> Option<types::TypeId> {
+        let host = host?;
+        let loc = host.loc;
 
         let receiver_type = self.visit_named_type(host);
 
-        Some((symbol, receiver_type))
+        if let Err(kind) = self.check_host_concreteness(receiver_type) {
+            self.error(kind, loc);
+        }
+
+        Some(receiver_type)
+    }
+    fn check_host_concreteness(
+        &mut self,
+        receiver_type: types::TypeId,
+    ) -> Result<(), DiagnosticKind> {
+        let (_, subs) = self.unwrap_type(receiver_type);
+        let subs = subs.table();
+        let has_concrete = subs.iter().any(|(_, &ty)| !self.is_param_like(ty));
+        let has_param_like = subs.iter().any(|(_, &ty)| self.is_param_like(ty));
+        if has_concrete && has_param_like {
+            Err(DiagnosticKind::MixedConcreteAndGenericTypeArgs)
+        } else {
+            Ok(())
+        }
     }
 
     /// If the actual type is a concrete instance of the host's symbol type,
@@ -171,7 +207,7 @@ impl TypeChecker {
             .type_params
             .iter()
             .flatten()
-            .map(|p| self.add_type_param(p.as_str().into()))
+            .map(|p| self.visit_param_binder(p.clone(), None))
             .collect();
         let (param_names, param_types) = node
             .params
@@ -186,16 +222,9 @@ impl TypeChecker {
             params: param_types,
             return_type,
         });
-        let duplicated = self
-            .symbols
-            .find::<MethodSymbolId, _>(|s| {
-                s.name == name && s.owner == owner && &s.owner_args == owner_args
-            })
-            .is_some();
-        if duplicated {
-            let kind = DiagnosticKind::DuplicateMethodName { name: name.clone() };
-            self.error(kind, ident.loc);
-        }
+
+        self.check_method_duplication(&name, owner, owner_args, ident.loc);
+
         Some(self.insert(MethodSymbol {
             name,
             public: node.public,
@@ -221,6 +250,54 @@ impl TypeChecker {
         return_type
             .as_ref()
             .map_or(TypeStore::UNIT, |t| self.visit_type(t.clone()))
+    }
+
+    fn check_method_duplication(
+        &mut self,
+        name: &str,
+        owner: TypeSymbolId,
+        owner_args: &SubstitutionTable,
+        loc: Location,
+    ) {
+        let candidates = self
+            .symbols
+            .iter::<MethodSymbolId>()
+            .filter(|m| m.name == name && m.owner == owner)
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
+            return;
+        }
+
+        let duplicated_signature = candidates
+            .iter()
+            .find(|m| &m.owner_args == owner_args)
+            .is_some();
+        if duplicated_signature {
+            let name = name.to_string();
+            let kind = DiagnosticKind::DuplicateMethodName { name };
+            self.error(kind, loc);
+            return;
+        }
+
+        let generic_exists = candidates
+            .iter()
+            .any(|c| self.has_constrained_params(&c.owner_args));
+        let generic_overlap = generic_exists && self.has_constrained_params(owner_args);
+        if generic_overlap {
+            let name = name.to_string();
+            let kind = DiagnosticKind::DuplicateMethodGeneric { name };
+            self.error(kind, loc);
+            return;
+        }
+    }
+    fn has_constrained_params(&self, table: &SubstitutionTable) -> bool {
+        table.iter().any(|(_, &t)| self.is_param_like(t))
+    }
+    fn is_param_like(&self, type_id: types::TypeId) -> bool {
+        use types::Type::*;
+        let (type_id, _) = self.unwrap_type(type_id);
+        let type_ = self.resolve(type_id);
+        matches!(type_, Param(_) | Placeholder(_) | Trait(_))
     }
 
     pub fn visit_methods(
@@ -267,7 +344,7 @@ impl TypeChecker {
     fn handle_method_type_params(
         &mut self,
         types: &Vec<types::TypeParam>,
-        nodes: Option<Vec<ast::Identifier>>,
+        nodes: Option<Vec<ast::ParamBinder>>,
     ) {
         types
             .into_iter()

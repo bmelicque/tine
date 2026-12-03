@@ -5,7 +5,6 @@ pub type TypeId = u32;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
     Boolean,
-    Dynamic, // Represents a type that will have to be inferred later
     Enum(EnumType),
     Float,
     Function(FunctionType),
@@ -15,7 +14,6 @@ pub enum Type {
     Placeholder(Placeholder),
     Listener(ListenerType),
     Ref(TypeRef),
-    Result(ResultType),
     SelfType, // Represents the current type in a method context
     Signal(SignalType),
     String,
@@ -75,6 +73,20 @@ impl Type {
         }
     }
 
+    pub fn as_param(&self) -> Option<&TypeParam> {
+        match self {
+            Self::Param(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn as_placeholder(&self) -> Option<&Placeholder> {
+        match self {
+            Self::Placeholder(t) => Some(t),
+            _ => None,
+        }
+    }
+
     /// Get a reactive's inner value
     pub fn unwrapped(&self) -> Option<TypeId> {
         match self {
@@ -89,10 +101,6 @@ impl Type {
             Self::Listener(_) | Self::Signal(_) => true,
             _ => false,
         }
-    }
-
-    pub fn is_unresolved(&self) -> bool {
-        *self == Type::Dynamic
     }
 
     pub fn is_unknown(&self) -> bool {
@@ -115,6 +123,14 @@ impl Type {
             Self::Trait(t) => t.params.len() > 0,
             _ => false,
         }
+    }
+
+    pub fn is_param_like(&self) -> bool {
+        matches!(self, Type::Param(_) | Type::Placeholder(_) | Type::Trait(_))
+    }
+
+    pub fn is_trait(&self) -> bool {
+        matches!(self, Type::Trait(_))
     }
 
     pub fn as_params(&self) -> Option<&[TypeParam]> {
@@ -151,6 +167,11 @@ pub struct Variant {
     pub name: String,
     pub def: TypeId,
 }
+impl Variant {
+    pub fn new(name: String, def: TypeId) -> Self {
+        Self { name, def }
+    }
+}
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub struct FunctionType {
@@ -169,6 +190,7 @@ impl Into<Type> for FunctionType {
 pub struct TypeParam {
     pub name: String,
     pub id: TypeId,
+    pub constraints: Option<Vec<TypeId>>,
 }
 impl Into<Type> for TypeParam {
     fn into(self) -> Type {
@@ -176,7 +198,16 @@ impl Into<Type> for TypeParam {
     }
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
+/// Placeholders for types that have yet to be inferred.
+///
+/// Example use-cases:
+/// - `let mut list = []` -> The inner type of the array has to be inferred
+/// from later uses
+/// - `Box { ... }` -> The type argument of `Box<T>` has to be inferred from
+/// its content
+/// - `fn (x) { ... }` -> Parts of the closure have to be inferred from its
+/// context
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Placeholder {
     pub id: TypeId,
 }
@@ -187,7 +218,7 @@ impl Into<Type> for Placeholder {
 }
 
 /// Used for generic type aliases
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub struct GenericDef {
     pub def: TypeId,
     pub params: Vec<TypeParam>,
@@ -236,18 +267,6 @@ impl Into<Type> for ListenerType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ResultType {
-    pub ok: TypeId,
-    pub error: Option<TypeId>,
-}
-
-impl Into<Type> for ResultType {
-    fn into(self) -> Type {
-        Type::Result(self)
-    }
-}
-
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub struct StructType {
     /// This `id` is used to differentiate between identically structured types,
@@ -269,6 +288,11 @@ impl Into<Type> for StructType {
 pub struct StructField {
     pub name: String,
     pub def: TypeId,
+}
+impl StructField {
+    pub fn new(name: String, def: TypeId) -> Self {
+        Self { name, def }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

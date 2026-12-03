@@ -1,13 +1,13 @@
 use std::fmt;
 
 use ordered_float::OrderedFloat;
-use tine_common::locations::{Locatable, Location};
+use tine_common::locations::{vec_loc, Locatable, Location};
 use tine_macros::tree_struct;
 
 use crate::{
     nodes::{ast_enum, operator_enum},
     walk::PushNodes,
-    ElementExpression,
+    ElementExpression, ParamBinder,
 };
 
 use super::{types::Type, Loop, Pattern, Statement};
@@ -150,6 +150,18 @@ pub struct MatchArm {
     pub pattern: Option<Box<Pattern>>,
     pub expression: Option<Box<Expression>>,
 }
+impl MatchArm {
+    pub fn valid(pattern: Pattern, expression: Expression) -> Self {
+        let loc = Location::merge(pattern.loc(), expression.loc());
+        let pattern = Some(Box::new(pattern));
+        let expression = Some(Box::new(expression));
+        Self {
+            loc,
+            pattern,
+            expression,
+        }
+    }
+}
 impl<'a> PushNodes<'a> for MatchArm {
     fn push_nodes(&'a self, stack: &mut Vec<crate::Node<'a>>) {
         self.expression.push_nodes(stack);
@@ -272,6 +284,25 @@ impl MemberExpression {
         }
     }
 
+    pub fn this(at: Location) -> Self {
+        Self {
+            loc: at,
+            object: None,
+            prop: None,
+        }
+    }
+
+    pub fn this_field<M>(member: M, loc: Location) -> Self
+    where
+        M: Into<MemberProp>,
+    {
+        Self {
+            object: None,
+            prop: Some(member.into()),
+            loc,
+        }
+    }
+
     pub fn valid<O, M>(object: O, member: M, loc: Location) -> Self
     where
         O: Into<Expression>,
@@ -295,6 +326,14 @@ ast_enum!(MemberProp {
 pub struct TupleExpression {
     #[child]
     pub elements: Vec<Expression>,
+}
+impl From<Vec<Expression>> for TupleExpression {
+    fn from(value: Vec<Expression>) -> Self {
+        Self {
+            loc: vec_loc(&value).unwrap(),
+            elements: value,
+        }
+    }
 }
 
 /// Internals use only.
@@ -326,7 +365,7 @@ operator_enum!(UnaryOperator {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct FunctionExpression {
     pub name: Option<Identifier>,
-    pub type_params: Option<Vec<Identifier>>,
+    pub type_params: Option<Vec<ParamBinder>>,
     pub params: Option<FunctionParams>,
     pub return_type: Option<Type>,
     #[child]

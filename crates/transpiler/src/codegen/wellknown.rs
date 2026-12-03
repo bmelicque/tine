@@ -26,6 +26,9 @@ impl WellknownSymbols {
         self.string(symbols);
         self.array(symbols);
         self.functions(symbols);
+
+        self.eq_trait(symbols);
+        self.hash_trait(symbols);
     }
 
     fn bool(&mut self, symbols: &SymbolTable) {
@@ -56,8 +59,7 @@ impl WellknownSymbols {
     }
 
     fn string(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "string")
-        else {
+        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "str") else {
             return;
         };
 
@@ -85,6 +87,26 @@ impl WellknownSymbols {
             let expr = member(ident_from_str("console").into(), "log");
             self.identifiers.insert(s.into(), expr.into());
         }
+    }
+
+    fn eq_trait(&mut self, symbols: &SymbolTable) {
+        let Some(symbol) =
+            symbols.find::<TraitSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "Eq")
+        else {
+            return;
+        };
+
+        self.register_method(symbols, &symbol.methods, "eq", eq_generic);
+    }
+
+    fn hash_trait(&mut self, symbols: &SymbolTable) {
+        let Some(symbol) =
+            symbols.find::<TraitSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "Hash")
+        else {
+            return;
+        };
+
+        self.register_method(symbols, &symbol.methods, "hash", hash_generic);
     }
 
     fn register_method(
@@ -119,6 +141,15 @@ fn primitive_eq(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> Ex
     ExpressionResult { prelim_stmts, expr }
 }
 
+fn eq_generic(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {
+    let a_result = gen.handle_expression(*method.host.unwrap());
+    let b_result = gen.handle_expression(method.args.remove(0));
+    let (prelim_stmts, args) = gen.extract_necessary(vec![a_result, b_result]);
+    let args = args.into_iter().map(Into::into).collect();
+    let expr = internal_method_call("eqAny", args).into();
+    ExpressionResult { prelim_stmts, expr }
+}
+
 fn hash_primitive(
     gen: &mut CodeGenerator,
     method: ir::MethodExpression,
@@ -142,6 +173,9 @@ fn hash_int(gen: &mut CodeGenerator, method: ir::MethodExpression) -> Expression
 }
 fn hash_string(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     hash_primitive(gen, method, "hashString")
+}
+fn hash_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
+    hash_primitive(gen, method, "hashAny")
 }
 
 fn array_length(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {

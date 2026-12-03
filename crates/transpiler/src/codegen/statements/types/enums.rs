@@ -5,7 +5,7 @@ use tine_symbols::symbols::*;
 
 use crate::codegen::{
     statements::types::utils::member_assignment,
-    utils::{ident_from_str, member},
+    utils::{ident_from_str, member, safe_ident_from_str},
     CodeGenerator,
 };
 
@@ -72,7 +72,7 @@ impl CodeGenerator<'_, '_> {
 
         let name = &self.symbols.get(node.symbol).name;
         swc::ClassDecl {
-            ident: ident_from_str(name),
+            ident: safe_ident_from_str(name),
             declare: false,
             class: Box::new(class),
         }

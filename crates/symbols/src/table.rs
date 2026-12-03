@@ -67,6 +67,12 @@ macro_rules! define_symbols {
                     .map(|(i, _)| I::from_index(i))
             }
 
+            pub fn iter<'a, I: SymbolIndex>(&'a self) -> impl Iterator<Item = &'a I::SymbolKind> + 'a
+            where I::SymbolKind: 'a
+            {
+                I::arena(self).iter()
+            }
+
             pub fn all(&self) -> impl Iterator<Item = (SymbolId, &dyn Symbol)> + '_ {
                 std::iter::empty()
                     $(.chain(self.$arena.iter().enumerate().map(|(i, s)| ($id::from_index(i).into(), s as &dyn Symbol))))*

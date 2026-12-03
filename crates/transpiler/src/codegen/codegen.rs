@@ -131,6 +131,11 @@ impl CodeGenerator<'_, '_> {
         }
     }
 
+    pub(crate) fn is_from_std(&self, symbol: SymbolId) -> bool {
+        let symbol = self.symbols.get_symbol(symbol);
+        symbol.defined_at().module() == 0
+    }
+
     pub(crate) fn identifier_ownership(&self, id: &ir::Identifier) -> OwnershipAction {
         self.ownership.action_for(id.loc, OwnershipAction::Clone)
     }

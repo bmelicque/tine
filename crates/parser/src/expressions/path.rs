@@ -43,8 +43,8 @@ impl Parser<'_> {
     }
 
     pub fn maybe_parse_generic_args(&mut self) -> Option<(Vec<Type>, Location)> {
-        self.maybe_eat(|t| t.lcaret())?;
-        let generic_args = self.parse_list(|p| p.parse_type(), Token::Comma, Token::Gt);
+        self.maybe_eat(|t| t.lt())?;
+        let generic_args = self.parse_list(|p| p.parse_type(), Token::Comma, &[Token::Gt]);
         let end = self.expect(Token::Gt);
         let end = self.localize(end);
         Some((generic_args, end))

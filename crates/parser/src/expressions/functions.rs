@@ -60,7 +60,7 @@ impl Parser<'_> {
         }
     }
 
-    fn parse_function_type_params(&mut self) -> Option<Vec<Identifier>> {
+    fn parse_function_type_params(&mut self) -> Option<Vec<ParamBinder>> {
         match self.tokens.peek() {
             Some((Ok(Token::Lt), _)) => Some(self.parse_type_params()),
             _ => None,
@@ -79,7 +79,7 @@ impl Parser<'_> {
         let start_range = self.eat(&[Token::LParen]);
         let start_loc = self.localize(start_range);
 
-        let params = self.parse_list(|p| p.parse_function_param(), Token::Comma, Token::RParen);
+        let params = self.parse_list(|p| p.parse_function_param(), Token::Comma, &[Token::RParen]);
         let end_range = match self.tokens.peek() {
             Some((Ok(Token::RParen), _)) => self.eat(&[Token::RParen]),
             _ => self.recover_at(&[Token::RParen]),

@@ -17,8 +17,24 @@ impl Parser<'_> {
     ) -> EnumDefinition {
         let kw_range = self.eat(&[Token::Enum]);
         let start = pub_loc.unwrap_or(self.localize(kw_range));
+        let mut loc = pub_loc.map_or(start, |l| Location::merge(l, start));
+        let public = pub_loc.is_some();
 
-        let (name, params) = self.try_parse_type_name();
+        let Ok(type_name) = self.parse_type_name(&[Token::LBrace, Token::LParen]) else {
+            return EnumDefinition {
+                docs,
+                meta,
+                loc,
+                public,
+                ..Default::default()
+            };
+        };
+        if let Some(type_name) = &type_name {
+            loc = Location::merge(loc, type_name.loc);
+        }
+        let name = type_name.as_ref().map(|t| t.name.clone());
+        let params = type_name.and_then(|t| t.params);
+
         let Some((items, end)) = self
             .try_parse(|s| s.parse_enum_items(), |t| matches!(t, Token::Newline))
             .ok()
@@ -27,21 +43,22 @@ impl Parser<'_> {
             let error_loc = self.next_loc().nth_char(0);
             self.error(DiagnosticKind::MissingBody, error_loc);
             return EnumDefinition {
-                loc: enum_loc(start, &name, &params, None),
+                loc,
                 docs,
                 meta,
-                public: pub_loc.is_some(),
+                public,
                 name,
                 params,
                 items: None,
             };
         };
 
+        loc = Location::merge(loc, end);
         EnumDefinition {
             docs,
             meta,
-            loc: enum_loc(start, &name, &params, Some(end)),
-            public: pub_loc.is_some(),
+            loc,
+            public,
             name,
             params,
             items: Some(items),
@@ -50,7 +67,7 @@ impl Parser<'_> {
 
     fn parse_enum_items(&mut self) -> Option<(Vec<EnumItem>, Location)> {
         self.eat_if(&[Token::LBrace])?;
-        let items = self.parse_list(|p| p.parse_enum_item(), Token::Comma, Token::RBrace);
+        let items = self.parse_list(|p| p.parse_enum_item(), Token::Comma, &[Token::RBrace]);
         let end = self.expect(Token::RBrace);
         let end = self.localize(end);
         Some((items, end))
@@ -110,7 +127,7 @@ impl Parser<'_> {
         let elements = self.parse_list(
             |parser| parser.parse_variant_body_element(),
             Token::Comma,
-            Token::RParen,
+            &[Token::RParen],
         );
 
         let end_range = self.expect(Token::RParen);
@@ -129,23 +146,6 @@ impl Parser<'_> {
     }
 }
 
-fn enum_loc(
-    start: Location,
-    name: &Option<Identifier>,
-    params: &Option<Vec<Identifier>>,
-    end: Option<Location>,
-) -> Location {
-    if let Some(end) = end {
-        Location::merge(start, end)
-    } else if let Some(param) = params.as_ref().and_then(|p| p.last()) {
-        Location::merge(start, param.loc())
-    } else if let Some(name) = &name {
-        Location::merge(start, name.loc)
-    } else {
-        start
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use tine_common::diagnostics::DiagnosticKind;
@@ -161,8 +161,7 @@ mod tests {
     #[test]
     fn parse_enum_definition_only_kw() {
         let (_, errors) = parse_statement("enum").expect_err("expected errors");
-        assert_eq!(errors.len(), 2);
+        assert_eq!(errors.len(), 1, "expected 1 error but got: {errors:?}");
         assert!(matches!(errors[0].kind, DiagnosticKind::MissingName));
-        assert!(matches!(errors[1].kind, DiagnosticKind::MissingBody));
     }
 }

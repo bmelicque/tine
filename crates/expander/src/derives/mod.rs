@@ -1,5 +1,6 @@
-pub mod eq;
-pub mod hash;
+mod common;
+mod eq;
+mod hash;
 
 use tine_ast::*;
 use tine_common::diagnostics::DiagnosticKind;
@@ -10,15 +11,16 @@ impl Expander {
     pub fn derive_struct(
         &mut self,
         callee: Identifier,
-        args: Option<Vec<Identifier>>,
-        node: &Option<Vec<StructItem>>,
-    ) -> Vec<MethodDefinition> {
-        let Some(args) = args else {
+        derived_traits: Option<Vec<Identifier>>,
+        node: &StructDefinition,
+    ) -> Vec<Implementation> {
+        let Some(traits) = derived_traits else {
             self.error(callee.loc, DiagnosticKind::MissingArguments);
             return vec![];
         };
 
-        args.into_iter()
+        traits
+            .into_iter()
             .filter_map(|arg| match arg.as_str() {
                 "Eq" => Some(eq::derive_struct(node, arg.loc)),
                 "Hash" => Some(hash::derive_struct(node, arg.loc)),
@@ -33,16 +35,19 @@ impl Expander {
     pub fn derive_enum(
         &mut self,
         callee: Identifier,
-        args: Option<Vec<Identifier>>,
-        _node: &EnumDefinition,
-    ) -> Vec<MethodDefinition> {
-        let Some(args) = args else {
+        derived_traits: Option<Vec<Identifier>>,
+        node: &EnumDefinition,
+    ) -> Vec<Implementation> {
+        let Some(traits) = derived_traits else {
             self.error(callee.loc, DiagnosticKind::MissingArguments);
             return vec![];
         };
 
-        args.into_iter()
+        traits
+            .into_iter()
             .filter_map(|arg| match arg.as_str() {
+                "Eq" => Some(eq::derive_enum(node, arg.loc)),
+                "Hash" => Some(hash::derive_enum(node, arg.loc)),
                 _ => {
                     self.error(arg.loc, DiagnosticKind::UnknownDeriveArgument);
                     None

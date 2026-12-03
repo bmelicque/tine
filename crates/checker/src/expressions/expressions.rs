@@ -23,7 +23,8 @@ impl TypeChecker {
             FloatLiteral(node) => Some(visit_float_literal(node).into()),
             Member(node) => self.visit_member_expression(node).map(Into::into),
             Function(node) => {
-                self.with_scope(|self_| self_.visit_function_expression(node, None).map(Into::into))
+                let mut self_ = self.with_local_scope();
+                self_.visit_function_expression(node, None).map(Into::into)
             }
             Identifier(node) => self.visit_identifier(node).map(Into::into),
             If(node) => self.visit_if_expression(node).map(Into::into),
@@ -74,28 +75,6 @@ impl TypeChecker {
         }
     }
 
-    pub fn visit_block_expression(&mut self, node: ast::BlockExpression) -> ir::Block {
-        let statements = self.with_scope(|checker| {
-            node.statements
-                .into_iter()
-                .flat_map(|stmt| checker.visit_statement(stmt))
-                .collect::<Vec<_>>()
-        });
-
-        let ty = statements
-            .last()
-            .map_or(TypeStore::UNIT, |stmt| match stmt {
-                ir::Statement::Expression(e) => e.ty(),
-                _ => TypeStore::UNIT,
-            });
-
-        ir::Block {
-            loc: node.loc,
-            statements,
-            ty,
-        }
-    }
-
     pub fn visit_identifier(&mut self, node: ast::Identifier) -> Option<ir::Identifier> {
         let symbol_id = self.get_symbol_id(node.as_str());
         match symbol_id {
@@ -117,33 +96,6 @@ impl TypeChecker {
                 self.error(error, node.loc);
                 None
             }
-        }
-    }
-
-    fn visit_intrinsic_call(&mut self, node: ast::IntrinsicCall) -> ir::IntrinsicCall {
-        let name = node.name.as_str();
-        let (symbol_id, symbol) = self
-            .symbols
-            .all()
-            .filter(|(_, s)| s.defined_at().module() == 0)
-            .find(|(_, s)| s.name() == name)
-            .expect(&format!("intrinsic call to unknown '{}' function", name));
-        let SymbolId::Function(callee) = symbol_id else {
-            panic!("expected function symbol")
-        };
-        let ty = symbol.ty();
-        let args = node
-            .args
-            .into_iter()
-            .map(|e| self.visit_expression(e))
-            .collect::<Option<Vec<_>>>()
-            .expect("got invalid expression(s)");
-
-        ir::IntrinsicCall {
-            loc: node.loc,
-            callee,
-            args,
-            ty,
         }
     }
 

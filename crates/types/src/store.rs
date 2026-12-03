@@ -1,31 +1,36 @@
 use std::collections::HashMap;
 
-use crate::types::{StructType, TraitMethod, Type, TypeId, TypeParam};
+use crate::{
+    display::display_type,
+    types::{
+        EnumType, FunctionType, Placeholder, StructType, TraitMethod, TraitType, Type, TypeId,
+        TypeParam, Variant,
+    },
+};
 
 #[derive(Debug, Default, Clone)]
 pub struct TypeStore {
     arena: Vec<Type>,
     lookup: HashMap<Type, TypeId>,
     aliases: Vec<(TypeId, String)>,
+    well_known: HashMap<String, TypeId>,
 }
 
 impl TypeStore {
     pub const UNKNOWN: TypeId = 0;
     pub const UNIT: TypeId = 1;
-    pub const DYNAMIC: TypeId = 2;
-    pub const BOOLEAN: TypeId = 3;
-    pub const STRING: TypeId = 4;
-    pub const INTEGER: TypeId = 5;
-    pub const FLOAT: TypeId = 6;
-    pub const ELEMENT: TypeId = 7;
-    pub const ARRAY_PARAM: TypeId = 8;
-    pub const ARRAY: TypeId = 9;
+    pub const BOOLEAN: TypeId = 2;
+    pub const STRING: TypeId = 3;
+    pub const INTEGER: TypeId = 4;
+    pub const FLOAT: TypeId = 5;
+    pub const ELEMENT: TypeId = 6;
+    pub const ARRAY_PARAM: TypeId = 7;
+    pub const ARRAY: TypeId = 8;
 
     pub fn new() -> Self {
         let mut store = Self::default();
         store.add(Type::Unknown);
         store.add(Type::Unit);
-        store.add(Type::Dynamic);
         store.add(Type::Boolean);
         store.add(Type::String);
         store.add(Type::Integer);
@@ -39,13 +44,23 @@ impl TypeStore {
         });
         store.add_alias(element, "Element".into());
         store.add_array();
+        store.add_result();
+        store.add_json();
+        store.add_eq();
+        store.add_hash();
+        store.add_map();
         store
+    }
+
+    pub fn well_known(&self, name: &str) -> TypeId {
+        *self.well_known.get(name).unwrap()
     }
 
     fn add_array(&mut self) {
         let param = TypeParam {
             name: "T".into(),
             id: Self::ARRAY_PARAM,
+            constraints: None,
         };
         let param_id = self.add(param.clone());
         debug_assert_eq!(param_id, Self::ARRAY_PARAM);
@@ -55,6 +70,92 @@ impl TypeStore {
             fields: vec![],
         });
         debug_assert_eq!(array_id, Self::ARRAY);
+    }
+
+    fn add_result(&mut self) {
+        let ok_param = self.add_param("T".into(), None);
+        let error_param = self.add_param("E".into(), None);
+        let result_id = self.add_unique(EnumType {
+            variants: vec![
+                Variant::new("Ok".into(), ok_param.id),
+                Variant::new("Error".into(), error_param.id),
+            ],
+            params: vec![ok_param, error_param],
+            ..Default::default()
+        });
+        self.add_alias(result_id, "Result".into());
+        self.well_known.insert("Result".into(), result_id);
+    }
+
+    fn add_json(&mut self) {
+        let id = self.add_unique(StructType::default());
+        self.add_alias(id, "Json".to_string());
+        self.well_known.insert("Json".into(), id);
+
+        let id = self.add_unique(StructType::default());
+        self.add_alias(id, "JsonObject".to_string());
+        self.well_known.insert("JsonObject".into(), id);
+    }
+
+    fn add_eq(&mut self) {
+        let self_param = self.add_param("S".into(), None);
+        let eq_param = self.add_param("T".into(), None);
+
+        let expected_method_type = self.arena.len() as TypeId;
+
+        let eq_method_type = self.add(FunctionType {
+            params: vec![eq_param.id],
+            type_params: vec![eq_param],
+            return_type: TypeStore::BOOLEAN,
+        });
+
+        let eq_trait_type = self.add(TraitType {
+            params: vec![],
+            methods: vec![TraitMethod {
+                self_type: Some(self_param.clone()),
+                name: "eq".into(),
+                def: expected_method_type,
+            }],
+        });
+
+        assert_eq!(expected_method_type, eq_method_type);
+
+        self.add_alias(eq_trait_type, "Eq".into());
+        self.well_known.insert("Eq".into(), eq_trait_type);
+    }
+
+    fn add_hash(&mut self) {
+        let method_type = self.add(FunctionType {
+            params: vec![],
+            type_params: vec![],
+            return_type: TypeStore::INTEGER,
+        });
+
+        let trait_type = self.add(TraitType {
+            params: vec![],
+            methods: vec![TraitMethod {
+                self_type: None,
+                name: "hash".into(),
+                def: method_type,
+            }],
+        });
+
+        self.add_alias(trait_type, "Hash".into());
+        self.well_known.insert("Hash".into(), trait_type);
+    }
+
+    fn add_map(&mut self) {
+        let eq_trait = self.well_known("Eq");
+        let hash_trait = self.well_known("Hash");
+        let key_param = self.add_param("K".into(), Some(vec![eq_trait, hash_trait]));
+        let value_param = self.add_param("V".into(), None);
+
+        let id = self.add_unique(StructType {
+            params: vec![key_param, value_param],
+            ..Default::default()
+        });
+        self.add_alias(id, "Map".to_string());
+        self.well_known.insert("Map".into(), id);
     }
 
     pub fn get_next_id(&self) -> TypeId {
@@ -72,7 +173,8 @@ impl TypeStore {
             }
         }
     }
-    pub fn add_unique(&mut self, ty: Type) -> TypeId {
+    pub fn add_unique(&mut self, ty: impl Into<Type>) -> TypeId {
+        let ty = ty.into();
         let ty = match ty {
             Type::Struct(mut st) => {
                 st.id = self.get_next_id();
@@ -95,8 +197,40 @@ impl TypeStore {
         self.arena.push(ty);
         (self.arena.len() - 1) as TypeId
     }
+    pub fn add_param(&mut self, name: String, constraints: Option<Vec<TypeId>>) -> TypeParam {
+        let id = self.add_unique(Type::Param(TypeParam {
+            name: name.clone(),
+            id: u32::default(),
+            constraints: constraints.clone(),
+        }));
+        TypeParam {
+            name,
+            id,
+            constraints,
+        }
+    }
+    pub fn add_new_placeholder(&mut self) -> TypeId {
+        self.add_unique(Type::Placeholder(Placeholder::default()))
+    }
     pub fn add_alias(&mut self, ty: TypeId, name: String) {
         self.aliases.push((ty, name));
+    }
+
+    /// Overwrites the given target type with the provided one.
+    ///
+    /// This should be used only for replacing "placeholder" type params that
+    /// have been used for building a self-referencing type.
+    pub fn overwrite<T>(&mut self, at: TypeId, new: T)
+    where
+        T: Into<Type>,
+    {
+        let mut new = new.into();
+        match &mut new {
+            Type::Struct(t) => t.id = at,
+            Type::Enum(t) => t.id = at,
+            _ => {}
+        }
+        self.arena[at as usize] = new;
     }
 
     pub fn get(&self, id: TypeId) -> &Type {
@@ -126,122 +260,6 @@ impl TypeStore {
     }
 }
 
-pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
-    if let Some(name) = store.get_alias(ty) {
-        return name.clone();
-    }
-    display_raw_type(store, ty)
-}
-
-pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
-    match &store.get(ty) {
-        Type::Boolean => "bool".into(),
-        Type::Dynamic => "dynamic".into(),
-        Type::Enum(t) => t
-            .variants
-            .iter()
-            .map(|variant| format!("{}({})", variant.name, display_type(store, variant.def)))
-            .collect::<Vec<_>>()
-            .join(" | "),
-        Type::Float => "float".into(),
-        Type::Function(t) => {
-            let params = display_params(store, &t.params);
-            let return_type = display_return_type(store, t.return_type);
-            format!("fn({}){}", params, return_type)
-        }
-        Type::Generic(_) => "generic".into(),
-        Type::Listener(t) => {
-            format!("Computed<{}>", display_type(store, t.inner))
-        }
-        Type::Integer => "int".into(),
-        Type::Param(t) => t.name.clone(),
-        Type::Placeholder(_) => "{unknown}".into(),
-        Type::Ref(t) => {
-            if t.inner == TypeStore::ARRAY {
-                return format!("{}[]", display_type(store, t.args[0]));
-            }
-
-            let args = t
-                .args
-                .iter()
-                .map(|arg| display_type(store, *arg))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!("{}<{}>", display_type(store, t.inner), args)
-        }
-        Type::Result(t) => {
-            if let Some(error) = &t.error {
-                format!(
-                    "{}!{}",
-                    display_type(store, *error),
-                    display_type(store, t.ok)
-                )
-            } else {
-                format!("!{}", display_type(store, t.ok))
-            }
-        }
-        Type::SelfType => "Self".into(),
-        Type::Signal(t) => {
-            format!("${}", display_type(store, t.inner))
-        }
-        Type::String => "str".into(),
-        Type::Struct(t) => {
-            let fields = t
-                .fields
-                .iter()
-                .map(|field| format!("{}: {}", field.name, display_type(store, field.def)))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!("{{ {} }}", fields)
-        }
-        Type::Trait(t) => {
-            let methods = t
-                .methods
-                .iter()
-                .map(|method| display_trait_method(store, method))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!("{{ {} }}", methods)
-        }
-        Type::Tuple(t) => {
-            let elements = t
-                .elements
-                .iter()
-                .map(|e| display_type(store, *e))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!("({})", elements)
-        }
-        Type::Unit => "()".into(),
-        Type::Unknown => "unknown".into(),
-    }
-}
-
-fn display_params(store: &TypeStore, params: &[TypeId]) -> String {
-    params
-        .iter()
-        .map(|p| display_type(store, *p))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn display_return_type(store: &TypeStore, ty: TypeId) -> String {
-    match ty {
-        TypeStore::UNIT => "".to_string(),
-        ty => format!(" -> {}", display_type(store, ty)),
-    }
-}
-
-fn display_trait_method(store: &TypeStore, method: &TraitMethod) -> String {
-    let name = &method.name;
-    let Type::Function(ty) = store.get(method.def) else {
-        panic!()
-    };
-    let params = display_params(store, &ty.params);
-    let return_type = display_return_type(store, ty.return_type);
-    format!("fn {}({}){}", name, params, return_type)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,7 +270,6 @@ mod tests {
         let store = TypeStore::new();
         assert_eq!(store.get(TypeStore::UNKNOWN), &Type::Unknown);
         assert_eq!(store.get(TypeStore::UNIT), &Type::Unit);
-        assert_eq!(store.get(TypeStore::DYNAMIC), &Type::Dynamic);
         assert_eq!(store.get(TypeStore::BOOLEAN), &Type::Boolean);
         assert_eq!(store.get(TypeStore::STRING), &Type::String);
         assert_eq!(store.get(TypeStore::INTEGER), &Type::Integer);
@@ -302,5 +319,17 @@ mod tests {
         let mut store = TypeStore::new();
         store.add_alias(TypeStore::INTEGER, "MyNumber".to_string());
         assert_eq!(display_type(&store, TypeStore::INTEGER), "MyNumber");
+    }
+
+    #[test]
+    fn test_add_param() {
+        let mut store = TypeStore::new();
+        let name = "Test".to_string();
+        let eq_trait = store.well_known("Eq");
+        let constraints = Some(vec![eq_trait]);
+        let param = store.add_param(name.clone(), constraints.clone());
+        assert_eq!(Type::Param(param.clone()), store.get(param.id).clone());
+        assert_eq!(param.name, name);
+        assert_eq!(param.constraints, constraints);
     }
 }

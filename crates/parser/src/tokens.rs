@@ -46,6 +46,8 @@ pub enum Token {
     Type,
     #[token("use")]
     Use,
+    #[token("with")]
+    With,
 
     // --- literals ---
     #[regex(r"\d+(_\d+)*", |lex| lex.slice().replace("_", "").parse::<i64>().unwrap())]
@@ -216,13 +218,6 @@ impl Token {
         }
     }
 
-    pub fn pub_(&self) -> Option<()> {
-        match self {
-            Token::Pub => Some(()),
-            _ => None,
-        }
-    }
-
     pub fn colon(&self) -> Option<Self> {
         match self {
             Token::Colon => Some(self.clone()),
@@ -237,9 +232,16 @@ impl Token {
         }
     }
 
-    pub fn lcaret(&self) -> Option<Self> {
+    pub fn lt(&self) -> Option<Self> {
         match self {
             Token::Lt => Some(self.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn with(&self) -> Option<Self> {
+        match self {
+            Token::With => Some(self.clone()),
             _ => None,
         }
     }
@@ -267,6 +269,7 @@ impl Token {
             Token::Trait => "trait".to_string(),
             Token::Type => "type".to_string(),
             Token::Use => "use".to_string(),
+            Token::With => "with".to_string(),
 
             Token::Int(i) => i.to_string(),
             Token::Float(f) => f.src.clone(),

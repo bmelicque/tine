@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use tine_common::{diagnostics::DiagnosticKind, locations::Location};
-use tine_types::{
-    store::{display_type, TypeStore},
-    types,
-};
+use tine_types::{display::display_type, store::TypeStore, types};
 
 use crate::TypeChecker;
 
@@ -24,7 +21,6 @@ impl From<&Substitutions> for SubstitutionTable {
 pub struct Substitutions {
     table: SubstitutionTable,
     mismatched_pairs: Vec<(types::TypeId, types::TypeId)>,
-    diagnostics: Vec<DiagnosticKind>,
 }
 impl From<SubstitutionTable> for Substitutions {
     fn from(table: SubstitutionTable) -> Self {
@@ -40,7 +36,6 @@ impl Substitutions {
         Self {
             table: HashMap::new(),
             mismatched_pairs: Vec::new(),
-            diagnostics: Vec::new(),
         }
     }
 
@@ -74,8 +69,8 @@ impl Substitutions {
             (Param(p), a) => {
                 match self.table.get(&p) {
                     Some(&p) => {
-                        if !tc.can_be_assigned_to(concrete, p, true) {
-                            self.push_mismatched(&tc.types, p, concrete);
+                        if !tc.can_be_coerced_into(concrete, p, true) {
+                            self.push_mismatched(p, concrete);
                         }
                     }
                     None => match &a {
@@ -86,6 +81,37 @@ impl Substitutions {
                     },
                 };
             }
+            (Ref(g), Ref(c)) => {
+                if g.inner != c.inner || g.args.len() != c.args.len() {
+                    self.push_mismatched(generic, concrete);
+                    return;
+                }
+                for (a, b) in g.args.iter().zip(&c.args) {
+                    self.unify(tc, *a, *b, loc);
+                }
+            }
+            (type_, Ref(type_ref)) => {
+                if generic != type_ref.inner {
+                    self.push_mismatched(generic, concrete);
+                    return;
+                }
+                let params = type_.as_params().unwrap_or(&[]);
+                let args = type_ref.args;
+                if params.len() != args.len() {
+                    self.push_mismatched(generic, concrete);
+                    return;
+                }
+                for (p, a) in params.iter().zip(args) {
+                    self.unify(tc, p.id, a, loc);
+                }
+            }
+            (Ref(type_ref), _) => {
+                if type_ref.inner != concrete {
+                    self.push_mismatched(generic, concrete);
+                    return;
+                }
+            }
+            // TODO: (type, param)
             (Function(e), Function(a)) => {
                 if e.params.len() != a.params.len() {
                     self.mismatched_pairs.push((generic, concrete));
@@ -98,18 +124,6 @@ impl Substitutions {
             }
             (Listener(e), Listener(a)) => {
                 self.unify(tc, e.inner, a.inner, loc);
-            }
-            (Result(e), Result(a)) => {
-                self.unify(tc, e.ok, a.ok, loc);
-                match (&e.error, &a.error) {
-                    (Some(e), Some(a)) => {
-                        self.unify(tc, *e, *a, loc);
-                    }
-                    (None, None) => {}
-                    _ => {
-                        self.mismatched_pairs.push((generic, concrete));
-                    }
-                }
             }
             (Signal(e), Signal(a)) => {
                 self.unify(tc, e.inner, a.inner, loc);
@@ -135,7 +149,6 @@ impl Substitutions {
         use types::Type::*;
         match store.get(to).clone() {
             Boolean => to,
-            Dynamic => TypeStore::DYNAMIC,
             Enum(e) => {
                 let args = self.resolve_params(&e.params);
                 if args.is_empty() {
@@ -146,6 +159,7 @@ impl Substitutions {
             }
             Float => to,
             Function(mut f) => {
+                f.type_params.retain(|p| !self.table.contains_key(p));
                 f.params = f.params.into_iter().map(|p| self.apply(store, p)).collect();
                 f.return_type = self.apply(store, f.return_type);
                 store.add(f)
@@ -163,14 +177,6 @@ impl Substitutions {
             Placeholder(_) => to,
             Ref(mut r) => {
                 r.args = r.args.into_iter().map(|a| self.apply(store, a)).collect();
-                store.add(r)
-            }
-            Result(mut r) => {
-                r.ok = self.apply(store, r.ok);
-                match &r.error {
-                    Some(e) => r.error = Some(self.apply(store, *e)),
-                    None => {}
-                }
                 store.add(r)
             }
             SelfType => to,
@@ -215,12 +221,8 @@ impl Substitutions {
             .collect()
     }
 
-    fn push_mismatched(&mut self, store: &TypeStore, left: types::TypeId, right: types::TypeId) {
-        let diag = DiagnosticKind::MismatchedTypes {
-            left_name: display_type(store, left),
-            right_name: display_type(store, right),
-        };
-        self.diagnostics.push(diag);
+    fn push_mismatched(&mut self, left: types::TypeId, right: types::TypeId) {
+        self.mismatched_pairs.push((left, right));
     }
 
     pub fn produce_diagnostics(&self, store: &TypeStore) -> Vec<DiagnosticKind> {

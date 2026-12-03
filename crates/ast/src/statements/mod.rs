@@ -65,7 +65,7 @@ pub struct TraitDefinition {
     pub docs: Option<Docs>,
     pub public: bool,
     pub name: Option<Identifier>,
-    pub params: Option<Vec<Identifier>>,
+    pub params: Option<Vec<ParamBinder>>,
     pub methods: Option<Vec<TraitMethod>>,
 }
 
@@ -74,7 +74,7 @@ pub struct TraitDefinition {
 pub struct TraitMethod {
     pub receiver: Option<Identifier>,
     pub name: Option<Identifier>,
-    pub type_params: Option<Vec<Identifier>>,
+    pub type_params: Option<Vec<ParamBinder>>,
     pub params: Option<FunctionParams>,
     pub return_annotation: Option<Type>,
 }
@@ -85,7 +85,7 @@ pub struct TypeAlias {
     pub docs: Option<Docs>,
     pub public: bool,
     pub name: Option<Identifier>,
-    pub params: Option<Vec<Identifier>>,
+    pub params: Option<Vec<ParamBinder>>,
     pub definition: Option<Type>,
 }
 
@@ -96,7 +96,7 @@ pub struct StructDefinition {
     pub meta: Option<Vec<MetaAttribute>>,
     pub public: bool,
     pub name: Option<Identifier>,
-    pub params: Option<Vec<Identifier>>,
+    pub params: Option<Vec<ParamBinder>>,
     pub body: Option<Vec<StructItem>>,
 }
 
@@ -121,7 +121,7 @@ pub struct EnumDefinition {
     pub meta: Option<Vec<MetaAttribute>>,
     pub public: bool,
     pub name: Option<Identifier>,
-    pub params: Option<Vec<Identifier>>,
+    pub params: Option<Vec<ParamBinder>>,
     pub items: Option<Vec<EnumItem>>,
 }
 

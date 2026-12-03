@@ -1,5 +1,8 @@
 mod array;
+mod json;
 
+use tine_ast as ast;
+use tine_common::locations::Location;
 use tine_symbols::symbols::*;
 use tine_types::{store::TypeStore, types};
 
@@ -13,8 +16,10 @@ impl TypeChecker {
         self.primitive_builtin("str", TypeStore::STRING);
         self.to_string_builtin(&["int", "float"]);
         self.option_builtin();
+        self.result_builtin();
         self.array_builtin();
         self.map_builtin();
+        self.json_builtin();
         self.element_builtin();
         self.log_builtin();
         self.eq_trait();
@@ -69,7 +74,11 @@ impl TypeChecker {
             body: vec![some_arg],
             ..Default::default()
         });
-        self.attach_variant_symbols(enum_id, vec![none, some], type_params);
+        let placeholder = self.declare_temporary_type(
+            &ast::Identifier::new("Option".to_string(), Location::default()),
+            &type_params,
+        );
+        self.attach_variant_symbols(enum_id, vec![none, some], type_params, placeholder);
 
         self.add_method(enum_id, "isSome", vec![], &[], TypeStore::BOOLEAN);
         self.add_method(enum_id, "isNone", vec![], &[], TypeStore::BOOLEAN);
@@ -95,23 +104,83 @@ impl TypeChecker {
         })
     }
 
-    fn map_builtin(&mut self) {
-        let key_param = self.make_type_param("K");
-        let key_id = key_param.id;
-        let value_param = self.make_type_param("V");
-        let value_id = value_param.id;
-
-        let map_type = self.intern_unique(types::StructType {
-            params: vec![key_param, value_param],
+    fn result_builtin(&mut self) {
+        let ty = self.types.well_known("Result");
+        let enum_id = self.insert::<EnumSymbolId>(EnumSymbol {
+            name: "Result".into(),
+            public: true,
+            ty,
             ..Default::default()
         });
+
+        let resolved = self.resolve(ty);
+        let params = resolved.as_params().unwrap();
+        assert_eq!(params.len(), 2);
+        let ok_type = params[0].id;
+        let ok_arg = self.insert::<MemberSymbolId>(MemberSymbol {
+            name: format!("_0"),
+            public: true,
+            owner: enum_id.into(),
+            ty: ok_type,
+            ..Default::default()
+        });
+        let ok = self.insert::<VariantSymbolId>(VariantSymbol {
+            name: "Ok".into(),
+            owner: enum_id,
+            body: vec![ok_arg],
+            ty,
+            ..Default::default()
+        });
+
+        let error_type = params[1].id;
+        let error_arg = self.insert::<MemberSymbolId>(MemberSymbol {
+            name: format!("_0"),
+            public: true,
+            owner: enum_id.into(),
+            ty: error_type,
+            ..Default::default()
+        });
+        let error = self.insert::<VariantSymbolId>(VariantSymbol {
+            name: "Error".into(),
+            owner: enum_id,
+            body: vec![error_arg],
+            ty,
+            ..Default::default()
+        });
+
+        let enum_ = self.symbols.get_mut(enum_id);
+        enum_.variants = vec![ok, error];
+
+        self.add_method(enum_id, "isOk", vec![], &[], TypeStore::BOOLEAN);
+        let ok_option = self.option_type(ok_type);
+        self.add_method(enum_id, "asOk", vec![], &[], ok_option);
+        self.add_method(enum_id, "isError", vec![], &[], TypeStore::BOOLEAN);
+        let error_option = self.option_type(error_type);
+        self.add_method(enum_id, "asError", vec![], &[], error_option);
+    }
+    pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
+        let result = self.types.well_known("Result");
+        self.intern(types::TypeRef {
+            inner: result,
+            args: vec![ok, error],
+        })
+    }
+
+    fn map_builtin(&mut self) {
+        let map_type_id = self.types.well_known("Map");
+        let map_type = self.resolve(map_type_id);
+        let map_type = map_type.as_struct().unwrap();
+        let key_id = map_type.params[0].id;
+        let value_id = map_type.params[1].id;
 
         let map_symbol = self.insert::<StructSymbolId>(StructSymbol {
             name: "Map".into(),
             public: true,
-            ty: map_type,
+            ty: map_type_id,
             ..Default::default()
         });
+
+        self.add_static_method(map_symbol, "new", vec![], &[], map_type_id);
 
         let return_type = self.option_type(value_id);
         self.add_method(map_symbol, "get", vec![key_id], &["key"], return_type);
@@ -131,6 +200,17 @@ impl TypeChecker {
             &["key"],
             TypeStore::BOOLEAN,
         );
+    }
+    pub fn map_type(&mut self, key: types::TypeId, value: types::TypeId) -> types::TypeId {
+        let map = self
+            .symbols
+            .find::<StructSymbolId, _>(|e| &e.name == "Map")
+            .unwrap()
+            .ty;
+        self.intern(types::TypeRef {
+            inner: map,
+            args: vec![key, value],
+        })
     }
 
     fn element_builtin(&mut self) {
@@ -159,54 +239,55 @@ impl TypeChecker {
     }
 
     fn eq_trait(&mut self) {
-        let self_param = self.make_type_param("S");
-
-        let eq_method_type = self.intern(types::FunctionType {
-            type_params: vec![],
-            params: vec![self_param.id],
-            return_type: TypeStore::BOOLEAN,
-        });
-
-        let eq_trait_type = self.intern(types::TraitType {
-            params: vec![],
-            methods: vec![types::TraitMethod {
-                self_type: Some(self_param.clone()),
-                name: "eq".into(),
-                def: eq_method_type,
-            }],
-        });
-
-        self.symbols.insert::<TraitSymbolId>(TraitSymbol {
+        let ty = self.types.well_known("Eq");
+        let trait_id = self.insert::<TraitSymbolId>(TraitSymbol {
             name: "Eq".into(),
             public: true,
-            ty: eq_trait_type,
+            ty,
             ..Default::default()
         });
+
+        let ty = self.resolve(ty);
+        let ty = ty.as_trait().expect("`Eq` should be a trait");
+        assert_eq!(ty.methods.len(), 1);
+        let method_type = ty.methods[0].clone();
+        let method_id = self.symbols.insert::<MethodSymbolId>(MethodSymbol {
+            name: "eq".into(),
+            public: true,
+            owner: trait_id.into(),
+            param_names: vec!["other".into()],
+            ty: method_type.def,
+            receiver: MethodReceiverKind::Immutable,
+            ..Default::default()
+        });
+
+        self.symbol_methods_mut(trait_id).push(method_id);
     }
 
     fn hash_trait(&mut self) {
-        let self_param = self.make_type_param("S");
-
-        let hash_method_type = self.intern(types::FunctionType {
-            return_type: TypeStore::INTEGER,
-            ..Default::default()
-        });
-
-        let eq_trait_type = self.intern(types::TraitType {
-            params: vec![],
-            methods: vec![types::TraitMethod {
-                self_type: Some(self_param.clone()),
-                name: "hash".into(),
-                def: hash_method_type,
-            }],
-        });
-
-        self.symbols.insert::<TraitSymbolId>(TraitSymbol {
+        let ty = self.types.well_known("Hash");
+        let trait_id = self.insert::<TraitSymbolId>(TraitSymbol {
             name: "Hash".into(),
             public: true,
-            ty: eq_trait_type,
+            ty,
             ..Default::default()
         });
+
+        let ty = self.resolve(ty);
+        let ty = ty.as_trait().expect("`Hash` should be a trait");
+        assert_eq!(ty.methods.len(), 1);
+        let method_type = ty.methods[0].clone();
+        let method_id = self.symbols.insert::<MethodSymbolId>(MethodSymbol {
+            name: "hash".into(),
+            public: true,
+            owner: trait_id.into(),
+            param_names: vec![],
+            ty: method_type.def,
+            receiver: MethodReceiverKind::Immutable,
+            ..Default::default()
+        });
+
+        self.symbol_methods_mut(trait_id).push(method_id);
     }
 
     fn make_type_param(&mut self, name: &str) -> types::TypeParam {
@@ -228,7 +309,14 @@ impl TypeChecker {
     ) where
         I: Into<TypeSymbolId> + Copy,
     {
-        self.add_method_helper(owner, name, params, param_names, return_type, false);
+        self.add_method_helper(
+            owner,
+            name,
+            params,
+            param_names,
+            return_type,
+            MethodReceiverKind::Immutable,
+        );
     }
 
     fn add_mutating_method<I>(
@@ -241,7 +329,34 @@ impl TypeChecker {
     ) where
         I: Into<TypeSymbolId> + Copy,
     {
-        self.add_method_helper(owner, name, params, param_names, return_type, true);
+        self.add_method_helper(
+            owner,
+            name,
+            params,
+            param_names,
+            return_type,
+            MethodReceiverKind::Mutable,
+        );
+    }
+
+    fn add_static_method<I>(
+        &mut self,
+        owner: I,
+        name: &str,
+        params: Vec<types::TypeId>,
+        param_names: &[&str],
+        return_type: types::TypeId,
+    ) where
+        I: Into<TypeSymbolId> + Copy,
+    {
+        self.add_method_helper(
+            owner,
+            name,
+            params,
+            param_names,
+            return_type,
+            MethodReceiverKind::Static,
+        );
     }
 
     fn add_method_helper<I>(
@@ -251,7 +366,7 @@ impl TypeChecker {
         params: Vec<types::TypeId>,
         param_names: &[&str],
         return_type: types::TypeId,
-        mutating: bool,
+        receiver: MethodReceiverKind,
     ) where
         I: Into<TypeSymbolId> + Copy,
     {
@@ -260,11 +375,6 @@ impl TypeChecker {
             return_type,
             ..Default::default()
         });
-        let receiver = if mutating {
-            MethodReceiverKind::Mutable
-        } else {
-            MethodReceiverKind::Immutable
-        };
         let fn_symbol: MethodSymbolId = self.symbols.insert(MethodSymbol {
             name: name.into(),
             public: true,

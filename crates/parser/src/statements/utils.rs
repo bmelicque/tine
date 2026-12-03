@@ -1,14 +1,14 @@
-use tine_ast as ast;
+use tine_ast::{self as ast, Identifier, ParamBinder};
 use tine_common::{
     diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
+    locations::{maybe_vec_loc, Locatable, Location},
 };
 
 use crate::{tokens::Token, Parser};
 
 pub(super) struct TypeName {
     pub name: ast::Identifier,
-    pub params: Option<Vec<ast::Identifier>>,
+    pub params: Option<Vec<ast::ParamBinder>>,
     pub loc: Location,
 }
 impl Locatable for TypeName {
@@ -44,26 +44,6 @@ impl Parser<'_> {
         }
     }
 
-    pub(super) fn try_parse_type_name(
-        &mut self,
-    ) -> (Option<ast::Identifier>, Option<Vec<ast::Identifier>>) {
-        let name = match self.tokens.peek() {
-            Some((Ok(Token::Ident(_)), _)) => self.parse_identifier(),
-            _ => {
-                self.report_missing(DiagnosticKind::MissingName);
-                return (None, None);
-            }
-        };
-
-        let params = if let Some((Ok(Token::Lt), _)) = self.tokens.peek() {
-            Some(self.parse_type_params())
-        } else {
-            None
-        };
-
-        (Some(name), params)
-    }
-
     /// Tries to parse a type name with its params.
     ///
     /// If there is no identifier, it will report a missing name error.
@@ -73,13 +53,7 @@ impl Parser<'_> {
     /// If there is no identifier and the next token is not in the expected list, returns `Err(..)`.
     pub(super) fn parse_type_name(&mut self, then: &[Token]) -> Result<Option<TypeName>, ()> {
         let name = match self.tokens.peek() {
-            Some((Ok(Token::Ident(text)), range)) => {
-                let text = text.to_owned();
-                let range = range.clone();
-                self.tokens.next();
-                let loc = self.localize(range);
-                ast::Identifier { loc, text }
-            }
+            Some((Ok(Token::Ident(_)), _)) => self.parse_identifier(),
             Some((Ok(token), _)) if then.contains(token) => {
                 let error_loc = self.next_loc();
                 self.error(DiagnosticKind::MissingName, error_loc);
@@ -92,11 +66,7 @@ impl Parser<'_> {
             }
         };
 
-        let params = if let Some((Ok(Token::Lt), _)) = self.tokens.peek() {
-            Some(self.parse_type_params())
-        } else {
-            None
-        };
+        let params = self.maybe_parse_type_params();
 
         let loc = match &params {
             Some(_) => Location::merge(name.loc, self.next_loc().decrement()),
@@ -104,5 +74,44 @@ impl Parser<'_> {
         };
 
         Ok(Some(TypeName { name, params, loc }))
+    }
+
+    pub fn maybe_parse_type_params(&mut self) -> Option<Vec<ParamBinder>> {
+        self.maybe_eat(|t| t.lt())?;
+
+        let binders = self.parse_list(
+            |self_| self_.parse_param_binder(),
+            Token::Comma,
+            &[Token::Gt, Token::LBrace],
+        );
+
+        self.expect(Token::Gt);
+
+        Some(binders)
+    }
+
+    pub fn parse_param_binder(&mut self) -> Option<ParamBinder> {
+        let identifier = self.maybe_parse_identifier()?;
+
+        let Some((_, colon_loc)) = self.maybe_eat(|t| t.colon()) else {
+            return Some(identifier.into());
+        };
+
+        let constraints = self.parse_param_constraints();
+        let last_loc = constraints.as_ref().and_then(|c| c.last()).map(|i| i.loc);
+        let loc = maybe_vec_loc(&[Some(identifier.loc), Some(colon_loc), last_loc]).unwrap();
+        Some(ParamBinder {
+            loc,
+            param: identifier,
+            constraints,
+        })
+    }
+
+    fn parse_param_constraints(&mut self) -> Option<Vec<Identifier>> {
+        Some(self.parse_list(
+            |self_| self_.maybe_parse_identifier(),
+            Token::And,
+            &[Token::Comma, Token::LBrace],
+        ))
     }
 }

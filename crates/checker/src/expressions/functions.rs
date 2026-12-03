@@ -6,66 +6,33 @@ use tine_types::{store::TypeStore, types};
 
 use crate::{substitutions::Substitutions, utils::return_last, TypeChecker};
 
-struct FunctionResult {
-    pub params: Vec<(Location, VariableSymbolId)>,
-    pub return_type: types::TypeId,
-    pub body: ir::Block,
-}
-
 impl TypeChecker {
     pub fn visit_function_expression(
         &mut self,
         node: ast::FunctionExpression,
         docs: Option<String>,
     ) -> Option<ir::FunctionExpression> {
-        let (result, type_params) = self.with_type_params(&node.type_params, |s, _| {
-            let params = s.visit_function_params(node.params);
-            let return_type = match node.body.as_deref() {
-                Some(ast::Expression::Block(_)) => Some(
-                    node.return_type
-                        .map_or(TypeStore::UNIT, |ty| s.visit_type(ty)),
-                ),
-                _ => None,
-            };
-            s.analyze_function_signature(&params, return_type);
-            let (return_type, body) = s.visit_function_body(node.body, return_type)?;
-            let params = params?;
-            Some(FunctionResult {
-                params,
-                return_type,
-                body,
-            })
-        });
-        let FunctionResult {
-            params,
-            return_type,
-            body,
-        } = result?;
-
-        let ty = self.intern(types::FunctionType {
-            type_params,
-            params: params.iter().map(|p| self.symbol_type_id(p.1)).collect(),
-            return_type,
-        });
-
-        let name = match node.name {
-            Some(id) => {
-                let symbol: FunctionSymbolId = self.symbols.insert(FunctionSymbol {
-                    name: id.text.clone(),
-                    ty,
-                    param_names: params
-                        .iter()
-                        .map(|p| self.symbol_name(p.1).to_string())
-                        .collect(),
-                    defined_at: id.loc,
-                    docs,
-                    ..Default::default()
-                });
-                self.current_scope().bind(id.text, symbol.into());
-                Some((id.loc, symbol))
-            }
-            None => None,
+        let (mut self_, type_params) = self.with_type_params(node.type_params);
+        let params = self_.visit_function_params(node.params);
+        let return_type = match node.body.as_deref() {
+            Some(ast::Expression::Block(_)) => Some(
+                node.return_type
+                    .map_or(TypeStore::UNIT, |ty| self_.visit_type(ty)),
+            ),
+            _ => None,
         };
+        self_.analyze_function_signature(&params, return_type);
+        let (return_type, body) = self_.visit_function_body(node.body, return_type)?;
+        let params = params?;
+
+        let param_types = params.iter().map(|p| self_.symbol_type_id(p.1)).collect();
+        let ty = self_.intern(types::FunctionType {
+            type_params,
+            params: param_types,
+            return_type,
+        });
+
+        let name = self_.register_function_symbol(node.name, &params, ty, docs);
 
         Some(ir::FunctionExpression {
             loc: node.loc,
@@ -100,7 +67,7 @@ impl TypeChecker {
             params,
             return_type,
         });
-        self.can_be_assigned_to(ty, expect, true);
+        self.can_be_coerced_into(ty, expect, true);
         param_symbols.iter().for_each(|&v| {
             self.infer_symbol_type(v.into());
         });
@@ -200,6 +167,30 @@ impl TypeChecker {
             }
         }
     }
+
+    fn register_function_symbol(
+        &mut self,
+        name: Option<ast::Identifier>,
+        params: &Vec<(Location, VariableSymbolId)>,
+        ty: types::TypeId,
+        docs: Option<String>,
+    ) -> Option<(Location, FunctionSymbolId)> {
+        let id = name?;
+        let param_names = params
+            .iter()
+            .map(|p| self.symbol_name(p.1).to_string())
+            .collect();
+        let symbol: FunctionSymbolId = self.symbols.insert(FunctionSymbol {
+            name: id.text.clone(),
+            ty,
+            param_names,
+            defined_at: id.loc,
+            docs,
+            ..Default::default()
+        });
+        self.current_scope().bind(id.text, symbol.into());
+        Some((id.loc, symbol))
+    }
 }
 
 #[cfg(test)]
@@ -290,10 +281,10 @@ mod tests {
     fn test_visit_generic_function_expression() {
         let mut checker = TypeChecker::new();
         let function_expression = ast::FunctionExpression {
-            type_params: Some(vec![ast::Identifier {
-                text: "T".to_string(),
-                loc: Location::dummy(),
-            }]),
+            type_params: Some(vec![ast::ParamBinder::from(ast::Identifier::new(
+                "T".to_string(),
+                Location::dummy(),
+            ))]),
             params: Some(ast::FunctionParams {
                 loc: Location::dummy(),
                 params: vec![ast::FunctionParam {

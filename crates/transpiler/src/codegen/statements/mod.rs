@@ -4,9 +4,12 @@ mod matches;
 pub mod types;
 mod utils;
 
-use crate::{codegen::utils::create_bool, utils::is_declaration_mutable};
+use crate::{
+    codegen::utils::{create_bool, safe_ident_from_str},
+    utils::is_declaration_mutable,
+};
 
-use super::{utils::ident_from_str, CodeGenerator};
+use super::CodeGenerator;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_ir as ir;
@@ -143,7 +146,7 @@ impl CodeGenerator<'_, '_> {
             left: swc::ForHead::VarDecl(Box::new(swc::VarDecl {
                 decls: vec![swc::VarDeclarator {
                     span: DUMMY_SP,
-                    name: ident_from_str(name).into(),
+                    name: safe_ident_from_str(name).into(),
                     init: None,
                     definite: false,
                 }],

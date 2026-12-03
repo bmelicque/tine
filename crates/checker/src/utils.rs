@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tine_ast as ast;
-use tine_common::locations::{Locatable, Location};
+use tine_common::{
+    diagnostics::DiagnosticKind,
+    locations::{Locatable, Location},
+};
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
 use tine_types::types;
@@ -14,64 +17,31 @@ use crate::{
 impl TypeChecker {
     /// Create a local scope containing the given type params, then run the
     /// `visit` function inside that scope.
-    pub fn with_type_params2(
+    pub fn with_type_params(
         &mut self,
-        params: &Option<Vec<ast::Identifier>>,
+        params: Option<Vec<ast::ParamBinder>>,
     ) -> (ScopeGuard<'_>, Vec<types::TypeParam>) {
         self.scopes.push(Scope::new());
-        let params = match &params {
-            Some(params) => params,
-            None => &vec![],
-        };
-        let mut param_types = Vec::new();
-        for param in params {
-            let ty = self.add_type_param(param.text.clone());
-            let id = self.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
-                name: param.text.clone(),
-                ty: ty.id,
-                defined_at: param.loc,
-                ..Default::default()
-            });
-            self.current_scope().bind(param.text.clone(), id.into());
-            self.types.add_alias(ty.id, param.text.clone());
-            param_types.push(ty);
-        }
+        let param_types = self.visit_param_binders(params);
         (ScopeGuard::new(self), param_types)
     }
 
-    /// Create a local scope containing the given type params, then run the
-    /// `visit` function inside that scope.
-    pub fn with_type_params<F, R>(
+    pub fn declare_type_param(
         &mut self,
-        params: &Option<Vec<ast::Identifier>>,
-        visit: F,
-    ) -> (R, Vec<types::TypeParam>)
-    where
-        F: FnOnce(&mut Self, &[types::TypeParam]) -> R,
-    {
-        let params = match &params {
-            Some(params) => params,
-            None => &vec![],
-        };
-        self.with_scope(|checker| {
-            let mut param_types = Vec::new();
-            for param in params {
-                let ty = checker.add_type_param(param.text.clone());
-                // FIXME: spans
-                let id = checker
-                    .symbols
-                    .insert::<TypeAliasSymbolId>(TypeAliasSymbol {
-                        name: param.text.clone(),
-                        ty: ty.id,
-                        defined_at: param.loc,
-                        ..Default::default()
-                    });
-                checker.current_scope().bind(param.text.clone(), id.into());
-                checker.types.add_alias(ty.id, param.text.clone());
-                param_types.push(ty);
-            }
-            (visit(checker, &param_types), param_types)
-        })
+        param: ast::Identifier,
+        constraints: Option<Vec<types::TypeId>>,
+    ) -> types::TypeParam {
+        let name = param.text;
+        let ty = self.add_constrained_type_param(name.clone(), constraints);
+        let id = self.symbols.insert::<TypeAliasSymbolId>(TypeAliasSymbol {
+            name: name.clone(),
+            ty: ty.id,
+            defined_at: param.loc,
+            ..Default::default()
+        });
+        self.current_scope().bind(name.clone(), id.into());
+        self.types.add_alias(ty.id, name);
+        ty
     }
 
     pub fn make_temp_variable(
@@ -106,6 +76,15 @@ impl TypeChecker {
             dependencies,
             ..Default::default()
         })
+    }
+
+    pub fn trait_id(&self, type_: types::TypeId) -> Result<Option<types::TypeId>, DiagnosticKind> {
+        let (unwrapped, _) = self.unwrap_type(type_);
+        match self.resolve(unwrapped) {
+            types::Type::Trait(_) => Ok(Some(type_)),
+            types::Type::Unknown => Ok(None),
+            _ => Err(DiagnosticKind::ExpectedTrait),
+        }
     }
 }
 

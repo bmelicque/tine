@@ -1,5 +1,5 @@
 use crate::{
-    codegen::{utils::ident_from_str, CodeGenerator},
+    codegen::{utils::safe_ident_from_str, CodeGenerator},
     utils::{make_relative, modulepath_to_filename},
 };
 
@@ -59,7 +59,7 @@ impl CodeGenerator<'_, '_> {
     }
 
     fn specifier_to_swc(&self, name: &str) -> swc::ImportSpecifier {
-        let id = ident_from_str(name);
+        let id = safe_ident_from_str(name);
         swc::ImportSpecifier::Named(swc::ImportNamedSpecifier {
             span: DUMMY_SP,
             local: id.clone(),
@@ -73,7 +73,7 @@ impl CodeGenerator<'_, '_> {
             ir::FunctionName::Function(f) => {
                 let name = &self.symbols.get(f).name;
                 swc::ModuleItem::from(swc::FnDecl {
-                    ident: ident_from_str(name),
+                    ident: safe_ident_from_str(name),
                     declare: false,
                     function: Box::new(self.handle_function(node.params, node.body)),
                 })

@@ -61,7 +61,7 @@ impl Parser<'_> {
             Some((Ok(Token::LBrace), _)) => {
                 self.eat(&[Token::LBrace]);
                 let sub_trees =
-                    self.parse_list(|p| p.parse_use_tree(), Token::Comma, Token::RBrace);
+                    self.parse_list(|p| p.parse_use_tree(), Token::Comma, &[Token::RBrace]);
                 match self.tokens.peek() {
                     Some((Ok(Token::RBrace), _)) => self.eat(&[Token::RBrace]),
                     _ => self.recover_at(&[Token::RBrace]),

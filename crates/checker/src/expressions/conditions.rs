@@ -8,9 +8,7 @@ use crate::TypeChecker;
 impl TypeChecker {
     pub fn visit_if_expression(&mut self, node: ast::IfExpression) -> Option<ir::IfExpression> {
         let condition = node.condition.and_then(|c| self.visit_condition(*c));
-        let consequent = node
-            .consequent
-            .map(|c| self.with_scope(|s| s.visit_block_expression(c)));
+        let consequent = self.visit_if_consequent(node.consequent);
         let ty = consequent.as_ref().map(|c| c.ty);
 
         let (alternate, ty) = if let Some(alternate) = node.alternate {
@@ -52,6 +50,14 @@ impl TypeChecker {
         Some(condition)
     }
 
+    fn visit_if_consequent(
+        &mut self,
+        consequent: Option<ast::BlockExpression>,
+    ) -> Option<ir::Block> {
+        let mut self_ = self.with_local_scope();
+        Some(self_.visit_block_expression(consequent?))
+    }
+
     pub fn visit_if_decl_expression(
         &mut self,
         node: ast::IfPatExpression,
@@ -75,7 +81,7 @@ impl TypeChecker {
                 .map(|e| ir::Expression::If(e).into()),
         }?;
         if let Some(expected) = expected {
-            if !self.can_be_assigned_to(alternate.ty, expected, true) {
+            if !self.can_be_coerced_into(alternate.ty, expected, true) {
                 let error = DiagnosticKind::MismatchedBranchTypes {
                     expected: self.types.display(expected),
                     got: self.types.display(alternate.ty),

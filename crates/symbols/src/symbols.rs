@@ -120,6 +120,7 @@ pub struct FunctionSymbolId(pub(crate) usize);
 pub struct StructSymbolId(pub(crate) usize);
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct EnumSymbolId(pub(crate) usize);
+impl_as_id!(EnumSymbolId, Enum, as_enum);
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct VariantSymbolId(pub(crate) usize);
 impl_as_id!(VariantSymbolId, Variant, as_variant);
@@ -134,12 +135,6 @@ pub struct TraitSymbolId(pub(crate) usize);
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MemberSymbolId(pub(crate) usize);
 impl_as_id!(MemberSymbolId, Member, as_member);
-
-#[derive(Debug, EnumFrom, Clone)]
-pub enum TypeSymbol {
-    Enum(EnumSymbol),
-    Struct(StructSymbol),
-}
 
 #[derive(Debug, Default, Clone)]
 pub struct VariableSymbol {
@@ -257,10 +252,6 @@ pub struct MethodSymbol {
     pub access: SymbolAccessManager,
 }
 impl MethodSymbol {
-    pub fn concreteness(&self) -> usize {
-        self.owner_args.len()
-    }
-
     pub fn matches_substitutions(&self, substitutions: &HashMap<TypeParam, TypeId>) -> bool {
         self.owner_args == *substitutions
     }

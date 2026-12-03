@@ -1,5 +1,5 @@
 use crate::codegen::{
-    utils::{ident_from_str, member},
+    utils::{member, safe_ident_from_str},
     CodeGenerator,
 };
 use swc_common::DUMMY_SP;
@@ -23,7 +23,7 @@ impl CodeGenerator<'_, '_> {
     ) -> swc::Stmt {
         let name = &self.symbols.get(name).name;
         swc::Stmt::Decl(swc::Decl::Fn(swc::FnDecl {
-            ident: ident_from_str(name),
+            ident: safe_ident_from_str(name),
             declare: false,
             function: Box::new(self.handle_function(node.params, node.body)),
         }))
@@ -67,7 +67,7 @@ impl CodeGenerator<'_, '_> {
             .map(|p| swc::Param {
                 span: DUMMY_SP,
                 decorators: vec![],
-                pat: swc::Pat::Ident(ident_from_str(&self.symbols.get(p.1).name).into()),
+                pat: swc::Pat::Ident(safe_ident_from_str(&self.symbols.get(p.1).name).into()),
             })
             .collect();
 
@@ -81,16 +81,23 @@ impl CodeGenerator<'_, '_> {
     pub fn handle_method_definition(&mut self, node: ir::MethodDefinition) -> swc::Stmt {
         let method = self.symbols.get(node.name.1);
         let constructor = self.generate_constructor_name(method.owner.into(), &method.owner_args);
-        let left = member(member(constructor, "prototype").into(), &method.name).into();
+        let left = match self.is_static(&node) {
+            true => member(constructor, &method.name).into(),
+            false => member(member(constructor, "prototype").into(), &method.name).into(),
+        };
         let right = self.handle_function(node.params, node.body).into();
 
         swc::Stmt::Expr(swc::ExprStmt {
             span: DUMMY_SP,
             expr: Box::new(swc::Expr::Assign(swc::AssignExpr {
                 left,
-                right: right,
+                right,
                 ..Default::default()
             })),
         })
+    }
+
+    fn is_static(&mut self, def: &ir::MethodDefinition) -> bool {
+        self.symbols.get(def.name.1).is_static()
     }
 }

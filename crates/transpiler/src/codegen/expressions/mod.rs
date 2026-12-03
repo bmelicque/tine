@@ -1,5 +1,6 @@
 mod binary;
 mod block;
+mod call;
 mod dom;
 mod ifs;
 mod unary;
@@ -10,7 +11,9 @@ use crate::{
     codegen::{
         expressions::utils::{assign_if_last_expressions, ident_to_declaration},
         statements::types::enums::TAG_SYMBOL,
-        utils::{call, create_str, internal_construct, internal_method_call, member},
+        utils::{
+            call, create_str, internal_construct, internal_method_call, member, safe_ident_from_str,
+        },
     },
     ownership_analyser::OwnershipAction,
 };
@@ -101,37 +104,6 @@ impl CodeGenerator<'_, '_> {
         })
     }
 
-    pub fn handle_call(&mut self, node: ir::CallExpression) -> ExpressionResult {
-        let should_clone = self.call_ownership(&node) == OwnershipAction::Clone;
-        let mut callee_result = self.handle_expression(*node.callee);
-        let args_results = node
-            .args
-            .into_iter()
-            .map(|a| self.handle_expression(a))
-            .collect::<Vec<_>>();
-        let (prelim_stmts, args) = self.extract_necessary(args_results);
-        if !prelim_stmts.is_empty() {
-            callee_result = self.to_extracted(callee_result);
-        }
-        let prelim_stmts = vec![callee_result.prelim_stmts, prelim_stmts].concat();
-        let callee = callee_result.expr;
-
-        let mut expr = swc::Expr::Call(swc::CallExpr {
-            callee: swc::Callee::Expr(Box::new(callee)),
-            args: args.into_iter().map(Into::into).collect(),
-            ..Default::default()
-        });
-        if should_clone {
-            expr = swc::Expr::Member(swc::MemberExpr {
-                span: DUMMY_SP,
-                obj: Box::new(expr),
-                prop: swc::MemberProp::Ident(ident_from_str("$clone").into()),
-            });
-        }
-
-        ExpressionResult { prelim_stmts, expr }
-    }
-
     pub fn handle_float_literal(&mut self, node: ir::FloatLiteral) -> swc::Expr {
         swc::Expr::from(swc::Number {
             span: DUMMY_SP,
@@ -191,7 +163,7 @@ impl CodeGenerator<'_, '_> {
             .map(|param| {
                 let name = &self.symbols.get(param.1).name;
                 swc::Pat::Ident(swc::BindingIdent {
-                    id: ident_from_str(name),
+                    id: safe_ident_from_str(name),
                     type_ann: None,
                 })
             })
@@ -205,19 +177,25 @@ impl CodeGenerator<'_, '_> {
         if let SymbolId::Variant(v) = node.symbol {
             return self.handle_variant_construct(v);
         }
-        let name = self.symbols.get_symbol(node.symbol).name();
+        let expr = self.symbol_to_expr(node.symbol);
         match self.identifier_ownership(&node) {
-            OwnershipAction::Borrow | OwnershipAction::Copy | OwnershipAction::Move => {
-                swc::Expr::Ident(ident_from_str(name))
-            }
+            OwnershipAction::Borrow | OwnershipAction::Copy | OwnershipAction::Move => expr,
             OwnershipAction::Clone => swc::Expr::Call(swc::CallExpr {
                 callee: swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
                     span: DUMMY_SP,
-                    obj: Box::new(ident_from_str(name).into()),
+                    obj: Box::new(expr),
                     prop: swc::MemberProp::Ident(ident_from_str("$clone").into()),
                 }))),
                 ..Default::default()
             }),
+        }
+    }
+
+    pub fn symbol_to_expr(&mut self, symbol: SymbolId) -> swc::Expr {
+        let name = self.symbols.get_symbol(symbol).name();
+        match self.is_from_std(symbol) {
+            true => member(ident_from_str("$").into(), name).into(),
+            false => swc::Expr::Ident(safe_ident_from_str(name)),
         }
     }
 
@@ -239,7 +217,7 @@ impl CodeGenerator<'_, '_> {
         let variant_name = &variant.name;
         let callee = swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
             span: DUMMY_SP,
-            obj: Box::new(ident_from_str(enum_name).into()),
+            obj: Box::new(safe_ident_from_str(enum_name).into()),
             prop: swc::MemberProp::Ident(ident_from_str(variant_name).into()),
         })));
 
@@ -483,7 +461,7 @@ impl CodeGenerator<'_, '_> {
             self.generate_constructor_name(constructor.into(), &ty_args)
         } else {
             let name = self.symbol_name(constructor);
-            swc::Expr::Ident(ident_from_str(name))
+            swc::Expr::Ident(safe_ident_from_str(name))
         }
     }
 }

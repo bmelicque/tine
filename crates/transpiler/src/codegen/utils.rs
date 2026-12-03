@@ -78,9 +78,17 @@ fn safe_identifier(name: &str) -> String {
     }
 }
 
-pub fn ident_from_str(name: &str) -> swc::Ident {
+pub fn safe_ident_from_str(name: &str) -> swc::Ident {
     swc::Ident {
         sym: safe_identifier(name).into(),
+        span: DUMMY_SP,
+        ctxt: SyntaxContext::empty(),
+        optional: false,
+    }
+}
+pub fn ident_from_str(name: &str) -> swc::Ident {
+    swc::Ident {
+        sym: name.into(),
         span: DUMMY_SP,
         ctxt: SyntaxContext::empty(),
         optional: false,
@@ -225,14 +233,17 @@ impl CodeGenerator<'_, '_> {
         ty_args: &HashMap<types::TypeParam, types::TypeId>,
     ) -> swc::Expr {
         let name = self.symbols.get_symbol(constructor_id).name();
-        let ty = ident_from_str(name);
+        let ty = safe_ident_from_str(name);
+
+        let ty_args = ty_args
+            .values()
+            .filter(|&&type_| !self.types.get(type_).is_param_like())
+            .copied()
+            .collect::<Vec<_>>();
+
         match ty_args.len() {
             0 => ty.into(),
-            _ => member(
-                ty.into(),
-                &args_to_string(&ty_args.iter().map(|(_, ty)| *ty).collect::<Vec<_>>()),
-            )
-            .into(),
+            _ => member(ty.into(), &args_to_string(&ty_args)).into(),
         }
     }
 }

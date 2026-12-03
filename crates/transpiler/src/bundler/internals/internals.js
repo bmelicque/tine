@@ -53,9 +53,93 @@ export class Option {
 }
 
 export class Result {
-	constructor(__, _) {
-		this.__ = __;
-		this[0] = _;
+	static Ok(_0) {
+		const $ = new this;
+		$.$tag = 0;
+		$._0 = _0;
+		return $;
+	}
+
+	static Error(_0) {
+		const $ = new this;
+		$.$tag = 1;
+		$._0 = _0;
+		return $;
+	}
+
+	$clone() {
+		const $ = new this;
+		$.$tag = this.$tag;
+		$._0 = this._0.$clone?.() ?? this._0;
+		return $;
+	}
+
+	isOk() {
+		return this.$tag === 0;
+	}
+
+	isError() {
+		return this.$tag === 1;
+	}
+
+	asOk() {
+		return this.$tag === 0 ? Option.Some(this._0) : Option.None();
+	}
+
+	asError() {
+		return this.$tag === 1 ? Option.Some(this._0) : Option.None();
+	}
+}
+
+export class Json {
+	constructor(data) {
+		this.data = data;
+	}
+
+	static parse(src) {
+		try {
+			const data = JSON.parse(src);
+			return Result.Ok(new Json(data))
+		} catch (e) {
+			return Result.Error(String(e))
+		}
+	}
+
+	asBool() {
+		return typeof this.data === "boolean" ? Option.Some(this.data) : Option.None();
+	}
+
+	asInt() {
+		return Number.isInteger(this.data) ? Option.Some(this.data) : Option.None();
+	}
+
+	asFloat() {
+		return typeof this.data === "number" ? Option.Some(this.data) : Option.None();
+	}
+
+	asStr() {
+		return typeof this.data === "string" ? Option.Some(this.data) : Option.None();
+	}
+
+	asArray() {
+		if (!Array.isArray(this.data)) return Option.None();
+		const data = this.data.map((value) => new Json(value));
+		return Option.Some(data);
+	}
+
+	asObject() {
+		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
+		return isObject ? Option.Some(new JsonObject(this.data)) : Option.None;
+	}
+}
+
+export class JsonObject {
+	constructor(object) {
+		this.object = object;
+	}
+
+	get(field) {
+		return this.object.hasOwnProperty(field) ? Option.Some(new Json(this.object[field])) : Option.None();
 	}
 }
 
@@ -237,6 +321,10 @@ const DELETED = 2; // tombstone
 export class Map {
 	constructor(capacity = 16) {
 		this._resize(capacity);
+	}
+
+	static new() {
+		return new Map();
 	}
 
 	/**
