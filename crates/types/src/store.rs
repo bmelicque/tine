@@ -200,7 +200,8 @@ impl TypeStore {
     pub fn add_param(&mut self, name: String, constraints: Option<Vec<TypeId>>) -> TypeParam {
         let id = self.add_unique(Type::Param(TypeParam {
             name: name.clone(),
-            ..Default::default()
+            id: u32::default(),
+            constraints: constraints.clone(),
         }));
         TypeParam {
             name,
@@ -318,5 +319,17 @@ mod tests {
         let mut store = TypeStore::new();
         store.add_alias(TypeStore::INTEGER, "MyNumber".to_string());
         assert_eq!(display_type(&store, TypeStore::INTEGER), "MyNumber");
+    }
+
+    #[test]
+    fn test_add_param() {
+        let mut store = TypeStore::new();
+        let name = "Test".to_string();
+        let eq_trait = store.well_known("Eq");
+        let constraints = Some(vec![eq_trait]);
+        let param = store.add_param(name.clone(), constraints.clone());
+        assert_eq!(Type::Param(param.clone()), store.get(param.id).clone());
+        assert_eq!(param.name, name);
+        assert_eq!(param.constraints, constraints);
     }
 }

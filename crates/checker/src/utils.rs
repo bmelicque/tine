@@ -26,30 +26,6 @@ impl TypeChecker {
         (ScopeGuard::new(self), param_types)
     }
 
-    /// Create a local scope containing the given type params, then run the
-    /// `visit` function inside that scope.
-    #[deprecated]
-    pub fn with_type_params_old<F, R>(
-        &mut self,
-        params: &Option<Vec<ast::Identifier>>,
-        visit: F,
-    ) -> (R, Vec<types::TypeParam>)
-    where
-        F: FnOnce(&mut Self, &[types::TypeParam]) -> R,
-    {
-        let params = match &params {
-            Some(params) => params,
-            None => &vec![],
-        };
-        let mut self_ = self.with_local_scope();
-        let mut param_types = Vec::new();
-        for param in params {
-            let ty = self_.declare_type_param(param.clone(), None);
-            param_types.push(ty);
-        }
-        (visit(&mut self_, &param_types), param_types)
-    }
-
     pub fn declare_type_param(
         &mut self,
         param: ast::Identifier,
