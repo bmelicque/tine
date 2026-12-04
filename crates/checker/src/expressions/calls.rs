@@ -76,15 +76,18 @@ impl TypeChecker {
             .collect::<Vec<_>>();
         let args = self.check_arguments(args, &params, &mut sub, loc);
         let ty = sub.apply(&mut self.types, constructor);
+        let ty = self.infer(ty).unwrap_or(ty);
         self.errors(sub.produce_diagnostics(&self.types), variant_loc);
+
+        let variant = ir::Identifier {
+            ty,
+            loc: variant_loc,
+            symbol: v.into(),
+        };
         Some(ir::Expression::Call(ir::CallExpression {
             ty,
             loc,
-            callee: Box::new(ir::Expression::Identifier(ir::Identifier {
-                ty,
-                loc: variant_loc,
-                symbol: v.into(),
-            })),
+            callee: Box::new(variant.into()),
             args,
         }))
     }
