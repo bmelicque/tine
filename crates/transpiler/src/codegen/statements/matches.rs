@@ -23,22 +23,20 @@ impl CodeGenerator<'_, '_> {
         &mut self,
         arms: Vec<(ir::Pattern, ir::Expression)>,
         scrutinee: swc::Expr,
-    ) -> swc::IfStmt {
+    ) -> swc::Stmt {
         debug_assert!(!arms.is_empty());
-        arms.into_iter()
-            .rev()
-            .map(|arm| self.handle_match_arm(arm, scrutinee.clone()))
-            .reduce(|alt, mut stmt| {
-                stmt.alt = Some(Box::new(alt.into()));
-                stmt
-            })
-            .unwrap()
+        let mut arms = arms.into_iter().rev();
+        let last = self.handle_last_arm(arms.next().unwrap(), scrutinee.clone());
+        arms.fold(last, |alt, arm| {
+            self.handle_match_arm(arm, scrutinee.clone(), alt).into()
+        })
     }
 
     fn handle_match_arm(
         &mut self,
         arm: (ir::Pattern, ir::Expression),
         scrutinee: swc::Expr,
+        alt: swc::Stmt,
     ) -> swc::IfStmt {
         let result = self.handle_pattern(arm.0, scrutinee.clone());
         let test = result.test.unwrap_or(create_bool(true));
@@ -51,8 +49,21 @@ impl CodeGenerator<'_, '_> {
             span: DUMMY_SP,
             test: Box::new(test),
             cons: Box::new(cons.into()),
-            alt: None,
+            alt: Some(Box::new(alt)),
         }
+    }
+
+    fn handle_last_arm(
+        &mut self,
+        arm: (ir::Pattern, ir::Expression),
+        scrutinee: swc::Expr,
+    ) -> swc::Stmt {
+        let result = self.handle_pattern(arm.0, scrutinee.clone());
+        let mut cons = self.handle_block_stmt(ir::Block::from(arm.1));
+        if let Some(decl) = get_arm_decl(result.decl, scrutinee) {
+            cons.stmts.insert(0, decl.into());
+        }
+        cons.into()
     }
 }
 
