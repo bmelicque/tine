@@ -19,7 +19,7 @@ impl TypeChecker {
             For(expr) => self.infer_back_for_expression(expr),
             ForIn(expr) => self.infer_back_for_in_expression(expr),
             Function(expr) => self.infer_back_function_expression(expr),
-            Identifier(expr) => self.infer_back_identifier_expression(expr),
+            Identifier(expr) => self.infer_back_identifier(expr),
             If(expr) => self.infer_back_if_expression(expr),
             Index(expr) => self.infer_back_index_expression(expr),
             IntLiteral(_) => {}
@@ -98,7 +98,7 @@ impl TypeChecker {
         self.infer_back_block_expression(&mut expr.body);
     }
 
-    fn infer_back_identifier_expression(&mut self, expr: &mut ir::Identifier) {
+    fn infer_back_identifier(&mut self, expr: &mut ir::Identifier) {
         expr.ty = self.infer(expr.ty).expect(ERROR);
     }
 
@@ -134,6 +134,7 @@ impl TypeChecker {
         expr.ty = self.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.scrutinee);
         for arm in &mut expr.arms {
+            self.infer_back_pattern(&mut arm.0);
             self.infer_back_expression(&mut arm.1);
         }
     }
@@ -198,5 +199,40 @@ impl TypeChecker {
     fn infer_back_method_definition(&mut self, stmt: &mut ir::MethodDefinition) {
         // TODO: update all symbol types
         self.infer_back_block_expression(&mut stmt.body);
+    }
+
+    /**
+     * PATTERNS
+     */
+    fn infer_back_pattern(&mut self, pat: &mut ir::Pattern) {
+        use ir::Pattern::*;
+        match pat {
+            Boolean(_) | Integer(_) | Float(_) | String(_) => {}
+            Call(pat) => self.infer_back_call_pattern(pat),
+            Identifier(pat) => self.infer_back_identifier(pat),
+            Struct(pat) => self.infer_back_struct_pattern(pat),
+            Tuple(pat) => self.infer_back_tuple_pattern(pat),
+        }
+    }
+
+    fn infer_back_call_pattern(&mut self, pat: &mut ir::CallPattern) {
+        pat.ty = self.infer(pat.ty).expect(ERROR);
+        for arg in &mut pat.arguments {
+            self.infer_back_pattern(arg);
+        }
+    }
+
+    fn infer_back_struct_pattern(&mut self, pat: &mut ir::StructPattern) {
+        pat.ty = self.infer(pat.ty).expect(ERROR);
+        for field in &mut pat.fields {
+            self.infer_back_pattern(&mut field.pattern);
+        }
+    }
+
+    fn infer_back_tuple_pattern(&mut self, pat: &mut ir::TuplePattern) {
+        pat.ty = self.infer(pat.ty).expect(ERROR);
+        for element in &mut pat.elements {
+            self.infer_back_pattern(element);
+        }
     }
 }
