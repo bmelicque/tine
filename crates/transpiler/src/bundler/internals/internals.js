@@ -23,7 +23,7 @@ export class Option {
 	 * @returns {Option<T>}
 	 */
 	static $from(value) {
-		return t == null ? Option.None() : Option.Some(t)
+		return value != null ? Option.Some(value) : Option.None()
 	}
 
 	$clone() {
@@ -372,12 +372,13 @@ export class Map {
 
 	get(key) {
 		const r = this._probe(key);
-		return r >= 0 ? this.values[r] : undefined;
+		return r >= 0 ? Option.Some(this.values[r]) : Option.None();
 	}
 
 	insert(key, value) {
 		this._maybeGrow();
 		let r = this._probe(key);
+		let existed = r >= 0;
 		if (r < 0) {
 			r = -(r + 1);
 			if (this.state[r] === DELETED) this.tombstones--;
@@ -386,18 +387,20 @@ export class Map {
 			this.count++;
 		}
 		this.values[r.idx] = value;
+		return existed;
 	}
 
-	delete(key) {
+	remove(key) {
 		const r = this._probe(key);
-		if (r < 0) return false;
+		if (r < 0) return Option.None();
+		const result = this.values[r];
 		this.state[r] = DELETED;
 		// release the key and value
 		this.keys[r] = undefined;
 		this.values[r] = undefined;
 		this.count--;
 		this.tombstones++;
-		return true;
+		return Option.Some(result);
 	}
 
 	// Grow if occupied+tombstones is more than ~70% of capacity.
@@ -434,5 +437,38 @@ export class Map {
 		this.keys[idx] = key;
 		this.values[idx] = value;
 		this.count++;
+	}
+}
+
+/**
+ * A thin wrapper around a regular object that implements the same methods as
+ * `Map`.
+ * 
+ * This serves as a light-weight alternative for it when the key type can be
+ * proven to be primitive.
+ */
+export class LightMap {
+	constructor() {
+		this.data = {};
+	}
+
+	static new() {
+		return new LightMap();
+	}
+
+	get(key) {
+		return Option.$from(this.data[key]);
+	}
+
+	insert(key, value) {
+		const result = this.get(key);
+		this.data[key] = value;
+		return result;
+	}
+
+	remove(key) {
+		const result = this.get(key);
+		delete this.data[key];
+		return result;
 	}
 }

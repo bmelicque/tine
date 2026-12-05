@@ -193,13 +193,7 @@ impl TypeChecker {
             TypeStore::BOOLEAN,
         );
 
-        self.add_method(
-            map_symbol,
-            "delete",
-            vec![key_id],
-            &["key"],
-            TypeStore::BOOLEAN,
-        );
+        self.add_method(map_symbol, "remove", vec![key_id], &["key"], return_type);
     }
     pub fn map_type(&mut self, key: types::TypeId, value: types::TypeId) -> types::TypeId {
         let map = self
