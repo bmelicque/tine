@@ -31,7 +31,7 @@ impl CodeGenerator<'_, '_> {
             .iter()
             .map(|f| {
                 let target = self.this_field(*f);
-                let src = member(ident_from_str("src").into(), self.symbol_name(*f)).into();
+                let src = member(ident_from_str("src"), self.symbol_name(*f)).into();
                 self.set_field(target, src, self.symbol_type_id(*f))
             })
             .collect()

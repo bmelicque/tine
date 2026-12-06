@@ -77,6 +77,12 @@ macro_rules! impl_as_id {
                 }
             }
         }
+
+        impl From<usize> for $ty {
+            fn from(value: usize) -> $ty {
+                $ty(value)
+            }
+        }
     };
 }
 

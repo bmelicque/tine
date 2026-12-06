@@ -1,9 +1,6 @@
 use crate::codegen::{
-    expressions::{
-        utils::{assign_if_last_expressions, ident_to_declaration},
-        ExpressionResult,
-    },
-    utils::{can_ifexpr_be_inlined, undefined},
+    expressions::{utils::assign_if_last_expressions, ExpressionResult},
+    utils::{can_ifexpr_be_inlined, ident_to_declaration, undefined},
     CodeGenerator,
 };
 use swc_common::DUMMY_SP;

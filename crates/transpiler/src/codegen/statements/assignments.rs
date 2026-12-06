@@ -1,6 +1,6 @@
 use crate::codegen::{
     expressions::ExpressionResult,
-    utils::{assign, call, ident_from_str, is_handled_by_ref, member},
+    utils::{assign, ident_from_str, member, method},
     CodeGenerator,
 };
 use swc_common::DUMMY_SP;
@@ -39,8 +39,7 @@ impl CodeGenerator<'_, '_> {
         operator: ir::AssignOperator,
         value: ir::Expression,
     ) -> ExpressionResult {
-        let is_current_this = self.is_current_this(&assign_target);
-
+        let is_this = matches!(assign_target, ir::Expression::This(_));
         let value_result = self.handle_assigned_value(value);
 
         let assign_target = if value_result.prelim_stmts.len() > 0 {
@@ -52,17 +51,13 @@ impl CodeGenerator<'_, '_> {
 
         let prelim_stmts = vec![assign_target.prelim_stmts, value_result.prelim_stmts].concat();
 
-        let expr = if is_current_this {
+        let expr = if is_this {
             // Use `Object.assign(this, ...)` to mutate the receiver on raw `this = ...`
-            swc::Expr::Call(swc::CallExpr {
-                callee: swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
-                    obj: Box::new(ident_from_str("Object").into()),
-                    prop: swc::MemberProp::Ident(ident_from_str("assign").into()),
-                    ..Default::default()
-                }))),
-                args: vec![assign_target.expr.into(), value_result.expr.into()],
-                ..Default::default()
-            })
+            swc::Expr::Call(method(
+                ident_from_str("Object"),
+                "assign",
+                vec![assign_target.expr.into(), value_result.expr.into()],
+            ))
         } else {
             let assign_target = match assign_target.expr {
                 swc::Expr::Ident(i) => swc::SimpleAssignTarget::Ident(i.into()),
@@ -100,7 +95,7 @@ impl CodeGenerator<'_, '_> {
         // `signal.setupTreeUpdate().value <OP> <VALUE>`
         let expr = swc::Expr::Assign(assign(
             member(
-                call(member(assign_target.expr, "setupTreeUpdate").into(), vec![]).into(),
+                method(assign_target.expr, "setupTreeUpdate", vec![]),
                 "value",
             )
             .into(),
@@ -112,20 +107,8 @@ impl CodeGenerator<'_, '_> {
     }
 
     pub(crate) fn handle_assigned_value(&mut self, value: ir::Expression) -> ExpressionResult {
-        let is_ref = is_handled_by_ref(&value);
-        let mut result = self.handle_expression(value);
-
-        if is_ref {
-            result.expr = swc::Expr::Call(swc::CallExpr {
-                callee: swc::Callee::Expr(Box::new(swc::Expr::Member(swc::MemberExpr {
-                    span: DUMMY_SP,
-                    obj: Box::new(result.expr),
-                    prop: swc::MemberProp::Ident(ident_from_str("$get").into()),
-                }))),
-                ..Default::default()
-            })
-        }
-        result
+        // TODO handle type coercion
+        self.handle_expression(value)
     }
 }
 

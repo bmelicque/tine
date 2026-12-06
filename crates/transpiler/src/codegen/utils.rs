@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use swc_common::{SyntaxContext, DUMMY_SP};
 use swc_ecma_ast as swc;
 
-use tine_ir::{self as ir, Typed};
+use tine_ir as ir;
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types};
+use tine_types::types;
 
 use super::CodeGenerator;
 
@@ -160,21 +160,6 @@ pub fn can_ifexpr_be_inlined(expr: &ir::IfExpression) -> bool {
     }
 }
 
-pub fn is_primitive(ty: types::TypeId) -> bool {
-    match ty {
-        TypeStore::BOOLEAN
-        | TypeStore::FLOAT
-        | TypeStore::INTEGER
-        | TypeStore::STRING
-        | TypeStore::UNIT => true,
-        _ => false,
-    }
-}
-
-pub fn is_handled_by_ref(node: &ir::Expression) -> bool {
-    !is_primitive(node.ty())
-}
-
 pub fn undefined() -> swc::Expr {
     swc::Expr::Ident(swc::Ident {
         span: DUMMY_SP,
@@ -243,7 +228,7 @@ impl CodeGenerator<'_, '_> {
 
         match ty_args.len() {
             0 => ty.into(),
-            _ => member(ty.into(), &args_to_string(&ty_args)).into(),
+            _ => member(ty, &args_to_string(&ty_args)).into(),
         }
     }
 }
@@ -259,10 +244,13 @@ pub fn args_to_string(args: &[types::TypeId]) -> String {
     format!("${}", str)
 }
 
-pub fn member(object: swc::Expr, prop: &str) -> swc::MemberExpr {
+pub fn member<E>(object: E, prop: &str) -> swc::MemberExpr
+where
+    E: Into<swc::Expr>,
+{
     swc::MemberExpr {
         span: DUMMY_SP,
-        obj: Box::new(object),
+        obj: Box::new(object.into()),
         prop: swc::MemberProp::Ident(ident_from_str(prop).into()),
     }
 }
@@ -281,12 +269,22 @@ pub fn index(object: swc::Expr, i: usize) -> swc::MemberExpr {
     }
 }
 
-pub fn call(callee: swc::Expr, args: Vec<swc::Expr>) -> swc::CallExpr {
+pub fn call<E>(callee: E, args: Vec<swc::Expr>) -> swc::CallExpr
+where
+    E: Into<swc::Expr>,
+{
     swc::CallExpr {
-        callee: swc::Callee::Expr(Box::new(callee)),
+        callee: swc::Callee::Expr(Box::new(callee.into())),
         args: args.into_iter().map(Into::into).collect(),
         ..Default::default()
     }
+}
+
+pub fn method<E>(host: E, method: &str, args: Vec<swc::Expr>) -> swc::CallExpr
+where
+    E: Into<swc::Expr>,
+{
+    call(member(host, method), args)
 }
 
 pub fn assign(lhs: swc::Expr, op: swc::AssignOp, rhs: swc::Expr) -> swc::AssignExpr {
@@ -305,7 +303,7 @@ pub fn assign(lhs: swc::Expr, op: swc::AssignOp, rhs: swc::Expr) -> swc::AssignE
 
 pub fn option(value: swc::Expr) -> swc::Expr {
     let callee = swc::Callee::Expr(Box::new(
-        member(member(ident_from_str("$").into(), "Option").into(), "$from").into(),
+        member(member(ident_from_str("$"), "Option"), "$from").into(),
     ));
 
     swc::Expr::Call(swc::CallExpr {
@@ -313,4 +311,17 @@ pub fn option(value: swc::Expr) -> swc::Expr {
         args: vec![value.into()],
         ..Default::default()
     })
+}
+
+pub fn ident_to_declaration(ident: swc::Ident) -> swc::Stmt {
+    swc::Stmt::Decl(swc::Decl::Var(Box::new(swc::VarDecl {
+        kind: swc::VarDeclKind::Let,
+        decls: vec![swc::VarDeclarator {
+            span: DUMMY_SP,
+            name: swc::Pat::Ident(ident.into()),
+            init: None,
+            definite: false,
+        }],
+        ..Default::default()
+    })))
 }

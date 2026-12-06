@@ -2,11 +2,8 @@ use swc_common::DUMMY_SP;
 use tine_ir as ir;
 
 use crate::codegen::{
-    expressions::{
-        utils::{assign_block_last_expression, ident_to_declaration},
-        ExpressionResult,
-    },
-    utils::{can_block_be_inlined, undefined},
+    expressions::{utils::assign_block_last_expression, ExpressionResult},
+    utils::{can_block_be_inlined, ident_to_declaration, undefined},
     CodeGenerator,
 };
 

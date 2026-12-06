@@ -86,7 +86,7 @@ impl WellknownSymbols {
         if let Some(s) = symbols
             .find_id::<FunctionSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "log")
         {
-            let expr = member(ident_from_str("console").into(), "log");
+            let expr = member(ident_from_str("console"), "log");
             self.identifiers.insert(s.into(), expr.into());
         }
     }

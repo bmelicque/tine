@@ -23,8 +23,6 @@ pub struct CodeGenerator<'ty, 'sym> {
 
     // Used when replacing `break X` by `TARGET = X; break`
     pub(crate) break_target: Option<swc::Ident>,
-
-    pub(crate) this_stack: Vec<VariableSymbolId>,
 }
 
 impl CodeGenerator<'_, '_> {
@@ -45,7 +43,6 @@ impl CodeGenerator<'_, '_> {
             name,
             next_temp_id: 0,
             break_target: None,
-            this_stack: vec![],
         }
     }
 
@@ -120,15 +117,6 @@ impl CodeGenerator<'_, '_> {
 
     pub(crate) fn resolve(&self, ty: types::TypeId) -> &types::Type {
         self.types.get(ty)
-    }
-
-    pub(crate) fn is_current_this(&self, expr: &ir::Expression) -> bool {
-        match expr {
-            ir::Expression::Identifier(id) => {
-                Some(id.symbol) == self.this_stack.last().copied().map(Into::into)
-            }
-            _ => false,
-        }
     }
 
     pub(crate) fn is_from_std(&self, symbol: SymbolId) -> bool {

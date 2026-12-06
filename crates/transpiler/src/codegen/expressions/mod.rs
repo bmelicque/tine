@@ -9,10 +9,11 @@ mod utils;
 use super::{utils::ident_from_str, CodeGenerator};
 use crate::{
     codegen::{
-        expressions::utils::{assign_if_last_expressions, ident_to_declaration},
+        expressions::utils::assign_if_last_expressions,
         statements::types::enums::TAG_SYMBOL,
         utils::{
-            call, create_str, internal_construct, internal_method_call, member, safe_ident_from_str,
+            call, create_str, ident_to_declaration, internal_construct, internal_method_call,
+            member, safe_ident_from_str,
         },
     },
     ownership_analyser::OwnershipAction,
@@ -194,7 +195,7 @@ impl CodeGenerator<'_, '_> {
     pub fn symbol_to_expr(&mut self, symbol: SymbolId) -> swc::Expr {
         let name = self.symbols.get_symbol(symbol).name();
         match self.is_from_std(symbol) {
-            true => member(ident_from_str("$").into(), name).into(),
+            true => member(ident_from_str("$"), name).into(),
             false => swc::Expr::Ident(safe_ident_from_str(name)),
         }
     }
@@ -346,7 +347,7 @@ impl CodeGenerator<'_, '_> {
         let result = self.handle_expression(*node);
         let expr = match is_reactive {
             true => call(
-                member(result.expr, if mutate { "$getMut" } else { "$get" }).into(),
+                member(result.expr, if mutate { "$getMut" } else { "$get" }),
                 vec![],
             )
             .into(),
