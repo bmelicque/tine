@@ -1,11 +1,6 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
-use tine_ir::{self as ir, Typed};
+use tine_common::{diagnostics::DiagnosticKind, locations::Locatable};
+use tine_ir as ir;
 use tine_symbols::symbols::*;
 use tine_types::types;
 
@@ -44,40 +39,6 @@ impl TypeChecker {
         ty
     }
 
-    pub fn make_temp_variable(
-        &mut self,
-        at: Location,
-        value: &ir::Expression,
-    ) -> (ir::Identifier, VariableSymbolId) {
-        let ty = value.ty();
-        let symbol = self.make_temp_variable_with_type(at, value, ty);
-        let node = ir::Identifier {
-            loc: at,
-            symbol: symbol.into(),
-            ty,
-        };
-        (node, symbol)
-    }
-    pub fn make_temp_variable_with_type(
-        &mut self,
-        at: Location,
-        value: &ir::Expression,
-        ty: types::TypeId,
-    ) -> VariableSymbolId {
-        let name = format!("${}", generate_id());
-        let dependencies = self
-            .dependencies(value)
-            .filter_map(|i| i.symbol.as_variable())
-            .collect();
-        self.symbols.insert::<VariableSymbolId>(VariableSymbol {
-            name,
-            ty,
-            defined_at: at,
-            dependencies,
-            ..Default::default()
-        })
-    }
-
     pub fn trait_id(&self, type_: types::TypeId) -> Result<Option<types::TypeId>, DiagnosticKind> {
         let (unwrapped, _) = self.unwrap_type(type_);
         match self.resolve(unwrapped) {
@@ -86,12 +47,6 @@ impl TypeChecker {
             _ => Err(DiagnosticKind::ExpectedTrait),
         }
     }
-}
-
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
-
-fn generate_id() -> usize {
-    COUNTER.fetch_add(1, Ordering::Relaxed)
 }
 
 pub fn return_last(body: &mut ir::Block) {
@@ -107,6 +62,9 @@ pub fn return_last(body: &mut ir::Block) {
     };
     body.statements.push(last);
 }
+
+#[cfg(test)]
+use tine_common::locations::Location;
 
 #[cfg(test)]
 pub struct Ast;

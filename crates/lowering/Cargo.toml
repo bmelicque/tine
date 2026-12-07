@@ -1,0 +1,11 @@
+[package]
+name = "tine_lowering"
+version.workspace = true
+edition = "2021"
+
+[dependencies]
+tine_checker = { path = "../checker" }
+tine_common = { path = "../common" }
+tine_ir = { path = "../ir" }
+tine_symbols = { path = "../symbols" }
+tine_types = { path = "../types" }

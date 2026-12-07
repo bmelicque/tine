@@ -2063,6 +2063,7 @@ dependencies = [
  "tine_checker",
  "tine_common",
  "tine_expander",
+ "tine_lowering",
  "tine_parser",
  "tine_transpiler",
 ]
@@ -2094,6 +2095,17 @@ dependencies = [
  "tine_ast",
  "tine_common",
  "tine_macros",
+ "tine_symbols",
+ "tine_types",
+]
+
+[[package]]
+name = "tine_lowering"
+version = "0.3.0"
+dependencies = [
+ "tine_checker",
+ "tine_common",
+ "tine_ir",
  "tine_symbols",
  "tine_types",
 ]
@@ -2165,6 +2177,7 @@ dependencies = [
  "tine_checker",
  "tine_common",
  "tine_ir",
+ "tine_lowering",
  "tine_symbols",
  "tine_types",
 ]

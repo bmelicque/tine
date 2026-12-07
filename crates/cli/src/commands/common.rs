@@ -26,12 +26,13 @@ pub fn build_once(path_buf: &PathBuf, output: &str, options: TranspileOptions) {
         }
     }
 
+    let lowering_result = tine_lowering::lower_project(check_result);
     let loader = SwcLoader {
-        sources: check_result.sources,
-        ir: check_result.ir,
-        ids: check_result.ids,
-        types: check_result.types,
-        symbols: check_result.symbols,
+        sources: lowering_result.sources,
+        ir: lowering_result.ir,
+        ids: lowering_result.ids,
+        types: lowering_result.types,
+        symbols: lowering_result.symbols,
     };
 
     let js = match tine_transpiler::transpile(path_buf, loader, options) {

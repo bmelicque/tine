@@ -20,5 +20,6 @@ swc_ecma_visit = "18.0.0"
 tine_checker = { path = "../checker" }
 tine_common = { path = "../common" }
 tine_ir = { path = "../ir" }
+tine_lowering = { path = "../lowering" }
 tine_symbols = { path = "../symbols" }
 tine_types = { path = "../types" }

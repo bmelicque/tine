@@ -156,7 +156,7 @@ pub struct TypeChecker {
     current_module: ModuleId,
     /// The global type store, that can be read and written through each
     /// module's type checker.
-    pub(super) types: TypeStore,
+    pub types: TypeStore,
     /// An arena for all the symbols (i.e. names) declared and defined accross
     /// the project.
     pub symbols: SymbolTable,
