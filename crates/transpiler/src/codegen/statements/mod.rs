@@ -1,6 +1,5 @@
 mod assignments;
 mod functions;
-mod matches;
 pub mod types;
 mod utils;
 
@@ -26,7 +25,6 @@ impl CodeGenerator<'_, '_> {
                 ir::Expression::If(expr) => self.if_to_swc_stmt(expr),
                 ir::Expression::For(f) => self.for_to_swc_stmt(f),
                 ir::Expression::ForIn(f) => self.for_in_to_swc_stmt(f),
-                ir::Expression::Match(m) => self.handle_match_statement(m),
                 expr => self.handle_expression_statement(expr),
             },
             ir::Statement::Function(f) => {
@@ -197,13 +195,12 @@ impl CodeGenerator<'_, '_> {
 
         let expr_result = self.handle_expression(node.value);
         let stmts = expr_result.prelim_stmts;
-        let pat_result = self.handle_pattern(node.pattern, swc::Expr::default());
-        debug_assert!(pat_result.test.is_none());
+        let name = self.handle_pattern(node.pattern);
         let decl = swc::Decl::Var(Box::new(swc::VarDecl {
             kind,
             decls: vec![swc::VarDeclarator {
                 span: DUMMY_SP,
-                name: pat_result.decl.unwrap(),
+                name,
                 init: Some(Box::new(expr_result.expr)),
                 definite: false,
             }],

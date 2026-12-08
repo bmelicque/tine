@@ -51,13 +51,6 @@ impl Lowerer {
         &mut self.types
     }
 
-    pub fn add_type<T>(&mut self, type_: T) -> TypeId
-    where
-        T: Into<Type>,
-    {
-        self.types.add(type_)
-    }
-
     pub fn get_type(&self, id: TypeId) -> Type {
         self.types.get(id).clone()
     }
@@ -80,7 +73,7 @@ impl Lowerer {
         self.symbols.insert::<S>(symbol)
     }
 
-    pub fn get_symbol<S>(&mut self, id: S) -> &S::SymbolKind
+    pub fn get_symbol<S>(&self, id: S) -> &S::SymbolKind
     where
         S: SymbolIndex,
     {

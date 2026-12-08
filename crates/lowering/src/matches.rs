@@ -2,13 +2,10 @@
 
 use tine_common::locations::{Locatable, Location};
 use tine_ir::*;
-use tine_types::{
-    store::TypeStore,
-    types::{TupleType, TypeId},
-};
+use tine_types::{store::TypeStore, types::TypeId};
 
 use crate::{
-    common::{tuple_parts, Access},
+    common::{call_parts, tuple_parts, Access},
     lowerer::Lowerer,
     variables::struct_pattern_field_to_part,
 };
@@ -65,8 +62,8 @@ impl Lowerer {
 
             Pattern::Call(call) => {
                 out.tests.push(match_type(&value, &call));
-                let payload = as_tuple(self, &value, &call);
-                self.descend(tuple_parts(call.arguments), payload, out);
+                let parts = call_parts(self, call.callee.1, call.arguments);
+                self.descend(parts, value, out);
             }
 
             Pattern::Struct(pattern) => {
@@ -158,33 +155,6 @@ fn match_type(value: &Expression, call: &CallPattern) -> Expression {
     })
 }
 
-/// Cheat with the TypeChecker to use the value as a tuple, created from its
-/// current variant args
-fn as_tuple(self_: &mut Lowerer, value: &Expression, call: &CallPattern) -> Expression {
-    let (_, sub) = self_.get_substitutions(value.ty());
-    let members = self_.get_symbol(call.callee.1).body.clone();
-    let element_types = members
-        .into_iter()
-        .map(|m| {
-            let raw = self_.get_symbol(m).ty;
-            sub.apply(self_.types(), raw)
-        })
-        .collect();
-    let ty = self_.add_type(TupleType {
-        params: vec![],
-        elements: element_types,
-    });
-    let mut value = value.clone();
-    match &mut value {
-        Expression::Identifier(i) => i.ty = ty,
-        Expression::Member(m) => m.ty = ty,
-        Expression::This(t) => t.ty = ty,
-        _ => panic!(),
-    }
-    value
-}
-
-/// `value == littéral`. Pour les flottants, `NaN` ne matchera jamais.
 fn literal_equals(value: Expression, literal: Pattern) -> Expression {
     let literal = match literal {
         Pattern::Boolean(b) => Expression::from(b),

@@ -9,11 +9,9 @@ mod utils;
 use super::{utils::ident_from_str, CodeGenerator};
 use crate::{
     codegen::{
-        expressions::utils::assign_if_last_expressions,
         statements::types::enums::TAG_SYMBOL,
         utils::{
-            call, create_str, ident_to_declaration, internal_construct, internal_method_call,
-            member, safe_ident_from_str,
+            call, create_str, internal_construct, internal_method_call, member, safe_ident_from_str,
         },
     },
     ownership_analyser::OwnershipAction,
@@ -73,7 +71,7 @@ impl CodeGenerator<'_, '_> {
             IntLiteral(i) => ExpressionResult::from(self.handle_int_literal(i)),
             IntrinsicCall(i) => self.handle_intrinsic_call(i),
             IntrinsicConstruct(i) => self.handle_intrinsic_construct(i),
-            Match(m) => self.handle_match_expression(m),
+            Match(_) => panic!("match expressions should have been removed during lowering"),
             Member(m) => self.handle_member_expression(m),
             Method(m) => self.handle_method(m),
             StringLiteral(s) => self.handle_string_literal(s).into(),
@@ -137,21 +135,6 @@ impl CodeGenerator<'_, '_> {
             params: swc_params,
             body: Box::new(swc_body),
             ..Default::default()
-        }
-    }
-
-    fn handle_match_expression(&mut self, node: ir::MatchExpression) -> ExpressionResult {
-        let temp = self.get_temp_id();
-        let decl = ident_to_declaration(temp.clone());
-        let mut stmts = self.handle_match_statement(node);
-        match stmts.last_mut() {
-            Some(swc::Stmt::If(i)) => assign_if_last_expressions(i, temp.clone()),
-            _ => panic!(),
-        }
-        stmts.insert(0, decl);
-        ExpressionResult {
-            prelim_stmts: stmts,
-            expr: temp.into(),
         }
     }
 

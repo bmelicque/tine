@@ -2,7 +2,7 @@ import { appendChild, BoundAttr, ListenerAttr, Reactive, Signal } from "signals"
 
 export { computed$ } from "signals";
 
-export class Option extends Array {
+export class Option {
 	static None() {
 		const $ = new this;
 		$.$tag = 0;
@@ -12,7 +12,7 @@ export class Option extends Array {
 	static Some(_0) {
 		const $ = new this;
 		$.$tag = 1;
-		$[0] = _0;
+		$._0 = _0;
 		return $;
 	}
 
@@ -30,7 +30,7 @@ export class Option extends Array {
 		const $ = new this;
 		$.$tag = this.$tag;
 		if (this.$tag) {
-			$[0] = this[0].$clone?.() ?? this[0];
+			$._0 = this._0.$clone?.() ?? this._0;
 		}
 		return $;
 	}
@@ -44,33 +44,33 @@ export class Option extends Array {
 	}
 
 	default(value) {
-		return this.$tag === 1 ? this[0] : value;
+		return this.$tag === 1 ? this._0 : value;
 	}
 
 	map(f) {
-		return this.$tag === 1 ? Option.Some(f(this[0])) : Option.None();
+		return this.$tag === 1 ? Option.Some(f(this._0)) : Option.None();
 	}
 }
 
-export class Result extends Array {
+export class Result {
 	static Ok(_0) {
 		const $ = new this;
 		$.$tag = 0;
-		$[0] = _0;
+		$._0 = _0;
 		return $;
 	}
 
 	static Error(_0) {
 		const $ = new this;
 		$.$tag = 1;
-		$[0] = _0;
+		$._0 = _0;
 		return $;
 	}
 
 	$clone() {
 		const $ = new this;
 		$.$tag = this.$tag;
-		$[0] = this[0].$clone?.() ?? this[0];
+		$._0 = this._0.$clone?.() ?? this._0;
 		return $;
 	}
 
@@ -83,11 +83,11 @@ export class Result extends Array {
 	}
 
 	asOk() {
-		return this.$tag === 0 ? Option.Some(this[0]) : Option.None();
+		return this.$tag === 0 ? Option.Some(this._0) : Option.None();
 	}
 
 	asError() {
-		return this.$tag === 1 ? Option.Some(this[0]) : Option.None();
+		return this.$tag === 1 ? Option.Some(this._0) : Option.None();
 	}
 }
 

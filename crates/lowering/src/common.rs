@@ -18,6 +18,21 @@ pub enum Access {
     Index(Location, usize),
 }
 
+pub fn call_parts(
+    self_: &Lowerer,
+    variant: VariantSymbolId,
+    args: Vec<Pattern>,
+) -> Vec<(Pattern, Access)> {
+    let members = &self_.get_symbol(variant).body;
+    args.into_iter()
+        .zip(members)
+        .map(|(element, &member)| {
+            let loc = element.loc();
+            (element, Access::Member((loc, member)))
+        })
+        .collect()
+}
+
 pub fn tuple_parts<P: Locatable>(elements: Vec<P>) -> Vec<(P, Access)> {
     elements
         .into_iter()
