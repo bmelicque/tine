@@ -5,7 +5,7 @@ use tine_common::{
     diagnostics::DiagnosticKind,
     locations::{Locatable, Location},
 };
-use tine_ir as ir;
+use tine_ir::{self as ir, Typed};
 use tine_symbols::{get_type_symbol_id, symbols::*};
 use tine_types::{display::display_type, types};
 
@@ -33,7 +33,7 @@ fn visit_pattern(
     match pattern {
         Identifier(i) => visit_identifier_pattern(i, visitor, expected),
         Invalid(_) => None,
-        Literal(l) => Some(visit_literal_pattern(l)),
+        Literal(l) => visit_literal_pattern(l, visitor, expected),
         Path(p) => visit_path_pattern(p, visitor, expected),
         Call(p) => visit_call_pattern(p, visitor, expected).map(Into::into),
         Struct(c) => visit_struct_pattern(c, visitor, expected),
@@ -413,14 +413,29 @@ fn visit_pattern_field(
     })
 }
 
-fn visit_literal_pattern(pattern: ast::LiteralPattern) -> ir::Pattern {
+fn visit_literal_pattern(
+    pattern: ast::LiteralPattern,
+    visitor: &mut PatternVisitor,
+    expected: types::TypeId,
+) -> Option<ir::Pattern> {
     use ast::LiteralPattern::*;
-    match pattern {
+    let pattern: ir::Pattern = match pattern {
         Boolean(b) => visit_boolean_literal(b).into(),
         Float(f) => visit_float_literal(f).into(),
         Integer(i) => visit_int_literal(i).into(),
         String(s) => visit_string_literal(s).into(),
+    };
+    if !visitor.tc.can_be_coerced_into(expected, pattern.ty(), true) {
+        let left_name = display_type(&visitor.tc.types, pattern.ty());
+        let right_name = display_type(&visitor.tc.types, expected);
+        let kind = DiagnosticKind::MismatchedTypes {
+            left_name,
+            right_name,
+        };
+        visitor.tc.error(kind, pattern.loc());
+        return None;
     }
+    Some(pattern)
 }
 
 pub fn declare_variable(

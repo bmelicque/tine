@@ -42,7 +42,9 @@ impl TypeChecker {
         arms?
             .into_iter()
             .map(|arm| self_.visit_match_arm(scrutinee.as_ref(), arm))
-            .collect::<Option<Vec<_>>>()
+            .collect::<Vec<Option<_>>>()
+            .into_iter()
+            .collect()
     }
 
     fn visit_match_arm(
