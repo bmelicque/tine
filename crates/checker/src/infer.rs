@@ -100,15 +100,10 @@ impl TypeChecker {
             (Ref(a), Ref(b)) if a.inner == b.inner => self.unify_ref_placeholders(a, b),
             (Signal(a), Signal(b)) => self.unify_placeholders(a.inner, b.inner),
             (Tuple(a), Tuple(b)) => self.unify_tuple_placeholders(a, b),
+            (Trait(_), _) => self.unify_trait_with_type(a, b),
+            (_, Trait(_)) => self.unify_trait_with_type(b, a),
             (a, b) if a == b => Ok(()),
-            _ => {
-                let left_name = display_type(&self.types, a);
-                let right_name = display_type(&self.types, b);
-                Err(DiagnosticKind::MismatchedTypes {
-                    left_name,
-                    right_name,
-                })
-            }
+            _ => Err(self.unify_error(a, b)),
         }
     }
     fn forward_type_ref(&self, type_: types::Type) -> types::Type {
@@ -193,5 +188,23 @@ impl TypeChecker {
             self.unify_placeholders(a, b)?;
         }
         Ok(())
+    }
+
+    fn unify_trait_with_type(
+        &mut self,
+        trait_: types::TypeId,
+        type_: types::TypeId,
+    ) -> Result<(), DiagnosticKind> {
+        self.check_implements_trait(type_, trait_, true)
+            .ok_or(self.unify_error(trait_, type_))
+    }
+
+    fn unify_error(&mut self, a: types::TypeId, b: types::TypeId) -> DiagnosticKind {
+        let left_name = display_type(&self.types, a);
+        let right_name = display_type(&self.types, b);
+        DiagnosticKind::MismatchedTypes {
+            left_name,
+            right_name,
+        }
     }
 }

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use tine_common::{diagnostics::DiagnosticKind, locations::Location};
-use tine_types::{display::display_type, store::TypeStore, types};
+use tine_types::{display::display_type, store::TypeStore, types::*};
 
 use crate::TypeChecker;
 
-pub type SubstitutionTable = HashMap<types::TypeParam, types::TypeId>;
+pub type SubstitutionTable = HashMap<TypeParam, TypeId>;
 impl From<Substitutions> for SubstitutionTable {
     fn from(value: Substitutions) -> Self {
         value.table
@@ -20,7 +20,7 @@ impl From<&Substitutions> for SubstitutionTable {
 #[derive(Debug, Default, Clone)]
 pub struct Substitutions {
     table: SubstitutionTable,
-    mismatched_pairs: Vec<(types::TypeId, types::TypeId)>,
+    mismatched_pairs: Vec<(TypeId, TypeId)>,
 }
 impl From<SubstitutionTable> for Substitutions {
     fn from(table: SubstitutionTable) -> Self {
@@ -39,7 +39,7 @@ impl Substitutions {
         }
     }
 
-    pub fn with_initial(params: &[types::TypeParam], args: &[types::TypeId]) -> Self {
+    pub fn with_initial(params: &[TypeParam], args: &[TypeId]) -> Self {
         let mut sub = Self::new();
         sub.table = params
             .iter()
@@ -58,59 +58,17 @@ impl Substitutions {
     pub fn unify(
         &mut self,
         tc: &mut TypeChecker,
-        generic: types::TypeId,
-        concrete: types::TypeId,
+        generic: TypeId,
+        concrete: TypeId,
         loc: Location,
     ) {
         let g = tc.types.get(generic).clone();
         let c = tc.types.get(concrete).clone();
-        use types::Type::*;
+        use Type::*;
         match (g, c) {
-            (Param(p), a) => {
-                match self.table.get(&p) {
-                    Some(&p) => {
-                        if !tc.can_be_coerced_into(concrete, p, true) {
-                            self.push_mismatched(p, concrete);
-                        }
-                    }
-                    None => match &a {
-                        Param(_) => {}
-                        _ => {
-                            self.table.insert(p.clone(), concrete);
-                        }
-                    },
-                };
-            }
-            (Ref(g), Ref(c)) => {
-                if g.inner != c.inner || g.args.len() != c.args.len() {
-                    self.push_mismatched(generic, concrete);
-                    return;
-                }
-                for (a, b) in g.args.iter().zip(&c.args) {
-                    self.unify(tc, *a, *b, loc);
-                }
-            }
-            (type_, Ref(type_ref)) => {
-                if generic != type_ref.inner {
-                    self.push_mismatched(generic, concrete);
-                    return;
-                }
-                let params = type_.as_params().unwrap_or(&[]);
-                let args = type_ref.args;
-                if params.len() != args.len() {
-                    self.push_mismatched(generic, concrete);
-                    return;
-                }
-                for (p, a) in params.iter().zip(args) {
-                    self.unify(tc, p.id, a, loc);
-                }
-            }
-            (Ref(type_ref), _) => {
-                if type_ref.inner != concrete {
-                    self.push_mismatched(generic, concrete);
-                    return;
-                }
-            }
+            (Param(p), _) => self.unify_param_with_type(tc, p, concrete),
+            (Ref(type_ref), _) => self.unify_ref_with_type(tc, generic, type_ref, concrete, loc),
+            (_, Ref(type_ref)) => self.unify_type_with_ref(tc, generic, concrete, type_ref, loc),
             // TODO: (type, param)
             (Function(e), Function(a)) => {
                 if e.params.len() != a.params.len() {
@@ -136,17 +94,89 @@ impl Substitutions {
                     self.unify(tc, *e, *a, loc);
                 }
             }
-            (e, a) => {
-                if e != a {
-                    self.mismatched_pairs.push((generic, concrete));
+            _ => {
+                if !tc.can_be_coerced_into(concrete, generic, true) {
+                    self.push_mismatched(generic, concrete);
                 }
             }
         }
     }
 
+    fn unify_param_with_type(&mut self, tc: &mut TypeChecker, param: TypeParam, type_: TypeId) {
+        match self.table.get(&param) {
+            Some(&p) => {
+                if !tc.can_be_coerced_into(type_, p, true) {
+                    self.push_mismatched(p, type_);
+                }
+            }
+            None => match tc.resolve(type_) {
+                Type::Param(_) => {}
+                _ => {
+                    self.table.insert(param.clone(), type_);
+                }
+            },
+        };
+    }
+
+    fn unify_ref_with_type(
+        &mut self,
+        tc: &mut TypeChecker,
+        generic_id: TypeId,
+        generic: TypeRef,
+        concrete_id: TypeId,
+        loc: Location,
+    ) {
+        if !tc.can_be_coerced_into(concrete_id, generic_id, true) {
+            self.push_mismatched(generic_id, concrete_id);
+            return;
+        }
+
+        let Type::Ref(concrete) = tc.resolve(concrete_id) else {
+            return;
+        };
+
+        if concrete.inner != generic.inner {
+            // getting here when comparing different traits, or a trait with a
+            // concrete type
+            return;
+        }
+
+        if concrete.args.len() != generic.args.len() {
+            self.push_mismatched(generic_id, concrete_id);
+            return;
+        }
+        for (a, b) in generic.args.into_iter().zip(concrete.args) {
+            self.unify(tc, a, b, loc);
+        }
+    }
+
+    fn unify_type_with_ref(
+        &mut self,
+        tc: &mut TypeChecker,
+        generic_id: TypeId,
+        concrete_id: TypeId,
+        concrete: TypeRef,
+        loc: Location,
+    ) {
+        if !tc.can_be_coerced_into(concrete_id, generic_id, true) {
+            self.push_mismatched(generic_id, concrete_id);
+            return;
+        }
+        let generic = tc.resolve(generic_id);
+        let params = generic.as_params().unwrap_or(&[]);
+        let args = concrete.args;
+        if params.len() != args.len() {
+            self.push_mismatched(generic_id, concrete_id);
+            return;
+        }
+        for (p, a) in params.iter().zip(args) {
+            self.unify(tc, p.id, a, loc);
+        }
+    }
+
     /// Apply current substitutions to a type (if generic)
-    pub fn apply(&self, store: &mut TypeStore, to: types::TypeId) -> types::TypeId {
-        use types::Type::*;
+    pub fn apply(&self, store: &mut TypeStore, to: TypeId) -> TypeId {
+        use Type::*;
         match store.get(to).clone() {
             Boolean => to,
             Enum(e) => {
@@ -154,7 +184,7 @@ impl Substitutions {
                 if args.is_empty() {
                     e.id
                 } else {
-                    store.add(types::TypeRef { inner: e.id, args })
+                    store.add(TypeRef { inner: e.id, args })
                 }
             }
             Float => to,
@@ -166,7 +196,7 @@ impl Substitutions {
             }
             Generic(g) => {
                 let args = self.resolve_params(&g.params);
-                store.add(types::TypeRef { inner: to, args })
+                store.add(TypeRef { inner: to, args })
             }
             Integer => to,
             Listener(mut l) => {
@@ -190,7 +220,7 @@ impl Substitutions {
                 if args.is_empty() {
                     s.id
                 } else {
-                    store.add(types::TypeRef { inner: s.id, args })
+                    store.add(TypeRef { inner: s.id, args })
                 }
             }
             Trait(t) => {
@@ -198,7 +228,7 @@ impl Substitutions {
                 if args.is_empty() {
                     to
                 } else {
-                    store.add(types::TypeRef { inner: to, args })
+                    store.add(TypeRef { inner: to, args })
                 }
             }
             Tuple(mut t) => {
@@ -213,7 +243,7 @@ impl Substitutions {
             Unknown => to,
         }
     }
-    fn resolve_params(&self, params: &[types::TypeParam]) -> Vec<types::TypeId> {
+    fn resolve_params(&self, params: &[TypeParam]) -> Vec<TypeId> {
         params
             .iter()
             .map_while(|p| self.table.get(p))
@@ -221,7 +251,7 @@ impl Substitutions {
             .collect()
     }
 
-    fn push_mismatched(&mut self, left: types::TypeId, right: types::TypeId) {
+    fn push_mismatched(&mut self, left: TypeId, right: TypeId) {
         self.mismatched_pairs.push((left, right));
     }
 
