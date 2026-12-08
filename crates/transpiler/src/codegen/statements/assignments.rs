@@ -5,7 +5,9 @@ use crate::codegen::{
 };
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
-use tine_ir as ir;
+use tine_ir::{self as ir, Typed};
+use tine_symbols::get_type_symbol_id;
+use tine_types::types;
 
 impl CodeGenerator<'_, '_> {
     pub fn handle_assignment(&mut self, node: ir::Assignment) -> Vec<swc::Stmt> {
@@ -40,7 +42,7 @@ impl CodeGenerator<'_, '_> {
         value: ir::Expression,
     ) -> ExpressionResult {
         let is_this = matches!(assign_target, ir::Expression::This(_));
-        let value_result = self.handle_assigned_value(value);
+        let value_result = self.handle_assigned_value(value, assign_target.ty());
 
         let assign_target = if value_result.prelim_stmts.len() > 0 {
             let result = self.handle_expression(assign_target);
@@ -106,9 +108,16 @@ impl CodeGenerator<'_, '_> {
         ExpressionResult { prelim_stmts, expr }
     }
 
-    pub(crate) fn handle_assigned_value(&mut self, value: ir::Expression) -> ExpressionResult {
-        // TODO handle type coercion
-        self.handle_expression(value)
+    pub(crate) fn handle_assigned_value(
+        &mut self,
+        value: ir::Expression,
+        expected_type: types::TypeId,
+    ) -> ExpressionResult {
+        let type_symbol = get_type_symbol_id(&self.symbols, self.types, value.ty());
+        match type_symbol.and_then(|s| self.wellknown.type_casts.get(&s)) {
+            Some(caster) => caster(self, value, expected_type),
+            None => self.handle_expression(value),
+        }
     }
 }
 

@@ -1,8 +1,11 @@
+mod option;
+
 use std::collections::HashMap;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_ir as ir;
 use tine_symbols::{symbols::*, table::SymbolTable};
+use tine_types::types;
 
 use crate::codegen::{
     expressions::ExpressionResult,
@@ -10,12 +13,26 @@ use crate::codegen::{
     CodeGenerator,
 };
 
+type IdentTransformer = fn(&mut CodeGenerator, ir::Identifier) -> swc::Expr;
+pub type CallTransformer = fn(&mut CodeGenerator, ir::CallExpression) -> ExpressionResult;
+type MemberTransformer = fn(&mut CodeGenerator, Option<Box<ir::Expression>>) -> ExpressionResult;
 type MethodTransformer = fn(&mut CodeGenerator, ir::MethodExpression) -> ExpressionResult;
+type TypeMatchTransformer = fn(&mut CodeGenerator, ir::Expression) -> swc::Expr;
+
+type TypeCastTransformer =
+    fn(&mut CodeGenerator, ir::Expression, types::TypeId) -> ExpressionResult;
 
 #[derive(Default)]
 pub(crate) struct WellknownSymbols {
+    pub(crate) identifiers: HashMap<SymbolId, IdentTransformer>,
+    /// Handles both variant constructs (`Enum.Variant(...)`) and function
+    /// calls (`function(...)`)
+    pub(crate) calls: HashMap<SymbolId, CallTransformer>,
+    pub(crate) members: HashMap<MemberSymbolId, MemberTransformer>,
     pub(crate) methods: HashMap<MethodSymbolId, MethodTransformer>,
-    pub(crate) identifiers: HashMap<SymbolId, swc::Expr>,
+    pub(crate) type_matches: HashMap<VariantSymbolId, TypeMatchTransformer>,
+
+    pub(crate) type_casts: HashMap<TypeSymbolId, TypeCastTransformer>,
 }
 
 impl WellknownSymbols {
@@ -27,6 +44,7 @@ impl WellknownSymbols {
         self.array(symbols);
         self.functions(symbols);
 
+        self.option(symbols);
         self.json(symbols);
 
         self.eq_trait(symbols);
@@ -86,8 +104,7 @@ impl WellknownSymbols {
         if let Some(s) = symbols
             .find_id::<FunctionSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "log")
         {
-            let expr = member(ident_from_str("console"), "log");
-            self.identifiers.insert(s.into(), expr.into());
+            self.identifiers.insert(s.into(), log_transformer);
         }
     }
 
@@ -98,8 +115,8 @@ impl WellknownSymbols {
             return;
         };
 
-        let expr = ident_from_str("Json").into();
-        self.identifiers.insert(symbol.into(), expr);
+        self.identifiers
+            .insert(symbol.into(), json_object_transformer);
     }
 
     fn eq_trait(&mut self, symbols: &SymbolTable) {
@@ -132,11 +149,17 @@ impl WellknownSymbols {
         let method = methods
             .iter()
             .find(|m| symbols.get(**m).name() == name)
-            .cloned();
-        if let Some(id) = method {
-            self.methods.insert(id, transformer);
-        }
+            .cloned()
+            .expect(&format!("expected to find method `{name}`"));
+        self.methods.insert(method, transformer);
     }
+}
+
+fn log_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> swc::Expr {
+    member(ident_from_str("console"), "log").into()
+}
+fn json_object_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> swc::Expr {
+    ident_from_str("Json").into()
 }
 
 fn primitive_eq(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {

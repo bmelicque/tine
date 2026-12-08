@@ -1,8 +1,6 @@
 use tine_ast as ast;
 use tine_common::diagnostics::DiagnosticKind;
-use tine_common::locations::Locatable;
 use tine_ir::{self as ir, Typed};
-use tine_symbols::symbols::*;
 use tine_types::store::TypeStore;
 use tine_types::types::*;
 
@@ -38,7 +36,6 @@ impl TypeChecker {
             StringLiteral(node) => Some(visit_string_literal(node).into()),
             Struct(node) => self.visit_struct_expression(node).map(Into::into),
             Tuple(node) => self.visit_tuple_expression(node),
-            TypeMatch(node) => self.visit_type_match(node).map(Into::into),
             Unary(node) => self.visit_unary_expression(node).map(Into::into),
         }
     }
@@ -131,33 +128,6 @@ impl TypeChecker {
             }
         }
     }
-
-    fn visit_type_match(&mut self, node: ast::TypeMatch) -> Option<ir::TypeMatch> {
-        let expression = node.expression.and_then(|e| self.visit_expression(*e))?;
-        self.resolve(expression.ty()).as_ref();
-        let (ty, _) = self.unwrap_type(expression.ty());
-        let Some(TypeSymbolId::Enum(e)) = self.resolve_type_symbol(ty) else {
-            self.error(DiagnosticKind::ExpectedEnum, expression.loc());
-            return None;
-        };
-        let e = self.symbols.get(e);
-
-        let variant = e
-            .variants
-            .iter()
-            .find(|v| self.symbol_name(**v) == node.variant.text);
-        let Some(&variant) = variant else {
-            let name = node.variant.text;
-            let error = DiagnosticKind::CannotFindName { name };
-            self.error(error, node.variant.loc);
-            return None;
-        };
-        Some(ir::TypeMatch {
-            loc: node.loc,
-            expr: Box::new(expression),
-            variant,
-        })
-    }
 }
 
 pub fn visit_boolean_literal(node: ast::BooleanLiteral) -> ir::BooleanLiteral {
@@ -191,6 +161,7 @@ pub fn visit_string_literal(node: ast::StringLiteral) -> ir::StringLiteral {
 #[cfg(test)]
 mod tests {
     use tine_common::locations::{Location, Span};
+    use tine_symbols::symbols::*;
 
     use super::*;
 

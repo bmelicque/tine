@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## Unrealeased
 
+### Added
+
+- Added optimizations for emitted `Option`s
+
 ### Fixed
 
 - Fixed nested types type inference

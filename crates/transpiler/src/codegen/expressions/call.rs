@@ -6,6 +6,7 @@ use crate::{
     codegen::{
         expressions::ExpressionResult,
         utils::{call, member, safe_ident_from_str},
+        wellknown::CallTransformer,
         CodeGenerator,
     },
     ownership_analyser::OwnershipAction,
@@ -13,6 +14,9 @@ use crate::{
 
 impl CodeGenerator<'_, '_> {
     pub fn handle_call(&mut self, node: ir::CallExpression) -> ExpressionResult {
+        if let Some(transformer) = self.as_well_known_call(&node) {
+            return transformer(self, node);
+        }
         let should_clone = self.call_ownership(&node) == OwnershipAction::Clone;
 
         let mut callee_result = self.handle_callee(*node.callee);
@@ -31,19 +35,24 @@ impl CodeGenerator<'_, '_> {
         ExpressionResult { prelim_stmts, expr }
     }
 
+    fn as_well_known_call(&mut self, node: &ir::CallExpression) -> Option<&CallTransformer> {
+        let ident = node.callee.as_ref().as_identifier()?;
+        self.wellknown.calls.get(&ident.symbol)
+    }
+
     fn handle_callee(&mut self, callee: ir::Expression) -> ExpressionResult {
         match callee {
-            ir::Expression::Identifier(ident) => self.handle_callee_symbol(ident.symbol).into(),
+            ir::Expression::Identifier(ident) => self.handle_callee_symbol(ident).into(),
             _ => self.handle_expression(callee),
         }
     }
 
-    fn handle_callee_symbol(&mut self, symbol: SymbolId) -> swc::Expr {
-        if let Some(wk) = self.wellknown.identifiers.get(&symbol) {
-            return wk.clone();
+    fn handle_callee_symbol(&mut self, ident: ir::Identifier) -> swc::Expr {
+        if let Some(wk) = self.wellknown.identifiers.get(&ident.symbol) {
+            return wk(self, ident);
         }
 
-        match symbol {
+        match ident.symbol {
             SymbolId::Method(s) => self.handle_static_method_callee(s),
             SymbolId::Variant(s) => self.handle_variant_callee(s),
             s => self.handle_identifier_callee(s),

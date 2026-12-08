@@ -34,7 +34,6 @@ ast_enum!(Expression {
     StringLiteral(StringLiteral),
     Struct(StructExpression),
     Tuple(TupleExpression),
-    TypeMatch(TypeMatch),
     Unary(UnaryExpression),
 });
 impl From<Expression> for Option<Box<Expression>> {
@@ -334,16 +333,6 @@ impl From<Vec<Expression>> for TupleExpression {
             elements: value,
         }
     }
-}
-
-/// Internals use only.
-/// Match a value against an enum variant.
-#[tree_struct(untyped)]
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct TypeMatch {
-    #[child]
-    pub expression: Option<Box<Expression>>,
-    pub variant: Identifier,
 }
 
 #[tree_struct(untyped)]

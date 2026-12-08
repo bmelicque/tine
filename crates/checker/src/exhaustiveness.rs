@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use tine_ir as ir;
-use tine_symbols::symbols::*;
+use tine_symbols::{get_type_symbol_id, symbols::*};
 use tine_types::store::TypeStore;
 
 use crate::TypeChecker;
@@ -63,7 +63,7 @@ fn to_useful(uc: &mut UsefulnessChecker, pattern: &ir::Pattern) -> UsefulnessPat
 }
 fn bool_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::BooleanLiteral) -> UsefulnessPattern {
     let str = if pattern.value { "true" } else { "false" };
-    let ty = uc.tc.get_type_symbol_id(TypeStore::BOOLEAN).unwrap();
+    let ty = get_type_symbol_id(&uc.tc.symbols, &uc.tc.types, TypeStore::BOOLEAN).unwrap();
     let ctor = Ctor(ty, str.into());
     if uc.ctor_arity.get(&ctor).is_none() {
         uc.ctor_arity.insert(ctor.clone(), 0);
@@ -78,7 +78,7 @@ fn bool_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::BooleanLiteral) -> U
 }
 fn float_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::FloatLiteral) -> UsefulnessPattern {
     let str = pattern.value.to_string();
-    let ty = uc.tc.get_type_symbol_id(TypeStore::FLOAT).unwrap();
+    let ty = get_type_symbol_id(&uc.tc.symbols, &uc.tc.types, TypeStore::FLOAT).unwrap();
     let ctor = Ctor(ty, str.into());
     if uc.ctor_arity.get(&ctor).is_none() {
         uc.ctor_arity.insert(ctor.clone(), 0);
@@ -88,7 +88,7 @@ fn float_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::FloatLiteral) -> Us
 }
 fn int_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::IntLiteral) -> UsefulnessPattern {
     let str = pattern.value.to_string();
-    let ty = uc.tc.get_type_symbol_id(TypeStore::INTEGER).unwrap();
+    let ty = get_type_symbol_id(&uc.tc.symbols, &uc.tc.types, TypeStore::INTEGER).unwrap();
     let ctor = Ctor(ty, str.into());
     if uc.ctor_arity.get(&ctor).is_none() {
         uc.ctor_arity.insert(ctor.clone(), 0);
@@ -98,7 +98,7 @@ fn int_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::IntLiteral) -> Useful
 }
 fn string_to_useful(uc: &mut UsefulnessChecker, pattern: &ir::StringLiteral) -> UsefulnessPattern {
     let str = pattern.value.clone();
-    let ty = uc.tc.get_type_symbol_id(TypeStore::STRING).unwrap();
+    let ty = get_type_symbol_id(&uc.tc.symbols, &uc.tc.types, TypeStore::STRING).unwrap();
     let ctor = Ctor(ty, str.into());
     if uc.ctor_arity.get(&ctor).is_none() {
         uc.ctor_arity.insert(ctor.clone(), 0);

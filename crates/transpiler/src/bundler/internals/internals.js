@@ -17,13 +17,21 @@ export class Option {
 	}
 
 	/**
-	 * 
 	 * @template T
 	 * @param {T | undefined} value 
 	 * @returns {Option<T>}
 	 */
-	static $from(value) {
-		return value != null ? Option.Some(value) : Option.None()
+	static $wrap(value) {
+		return value == null ? Option.None() : Option.Some(value);
+	}
+
+	/**
+	 * @template T
+	 * @param {T | undefined} value 
+	 * @returns {Option<T>}
+	 */
+	$unwrap() {
+		return this.$tag === 1 ? this._0 : undefined;
 	}
 
 	$clone() {

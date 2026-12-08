@@ -12,6 +12,7 @@ use super::CodeGenerator;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_ir as ir;
+use tine_types::types::TypeId;
 
 impl CodeGenerator<'_, '_> {
     pub fn stmt_to_swc(&mut self, node: ir::Statement) -> Vec<swc::Stmt> {
@@ -55,8 +56,8 @@ impl CodeGenerator<'_, '_> {
 
     fn handle_break(&mut self, node: ir::BreakStatement) -> Vec<swc::Stmt> {
         match &self.break_target {
-            Some(target) => match node.expression {
-                Some(value) => self.handle_break_assign(target.clone(), *value),
+            Some((target, target_type)) => match node.expression {
+                Some(value) => self.handle_break_assign(target.clone(), *target_type, *value),
                 None => vec![swc::Stmt::Expr(swc::ExprStmt {
                     span: DUMMY_SP,
                     expr: Box::new(swc::Expr::Assign(swc::AssignExpr {
@@ -72,9 +73,10 @@ impl CodeGenerator<'_, '_> {
     fn handle_break_assign(
         &mut self,
         assign_target: swc::Ident,
+        assign_type: TypeId,
         value: ir::Expression,
     ) -> Vec<swc::Stmt> {
-        let value_result = self.handle_assigned_value(value);
+        let value_result = self.handle_assigned_value(value, assign_type);
 
         let mut stmts = value_result.prelim_stmts;
 
@@ -193,7 +195,11 @@ impl CodeGenerator<'_, '_> {
             swc::VarDeclKind::Const
         };
 
-        let expr_result = self.handle_expression(node.value);
+        let ir::Pattern::Identifier(declared) = node.pattern else {
+            panic!("only identifier patterns should have survived lowering")
+        };
+
+        let expr_result = self.handle_assigned_value(node.value, declared.ty);
         let stmts = expr_result.prelim_stmts;
         let name = self.handle_pattern(node.pattern);
         let decl = swc::Decl::Var(Box::new(swc::VarDecl {

@@ -22,7 +22,7 @@ pub struct CodeGenerator<'ty, 'sym> {
     next_temp_id: usize,
 
     // Used when replacing `break X` by `TARGET = X; break`
-    pub(crate) break_target: Option<swc::Ident>,
+    pub(crate) break_target: Option<(swc::Ident, types::TypeId)>,
 }
 
 impl CodeGenerator<'_, '_> {
@@ -98,12 +98,17 @@ impl CodeGenerator<'_, '_> {
         self.symbols.get_symbol(id.into()).ty()
     }
 
-    pub(crate) fn with_break_target<F, T>(&mut self, target: swc::Ident, callback: F) -> T
+    pub(crate) fn with_break_target<F, T>(
+        &mut self,
+        target: swc::Ident,
+        target_type: types::TypeId,
+        callback: F,
+    ) -> T
     where
         F: FnOnce(&mut Self) -> T,
     {
         let mem = self.break_target.clone();
-        self.break_target = Some(target);
+        self.break_target = Some((target, target_type));
         let ret = callback(self);
         self.break_target = mem;
         ret

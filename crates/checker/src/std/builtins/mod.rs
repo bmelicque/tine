@@ -1,8 +1,6 @@
 mod array;
 mod json;
 
-use tine_ast as ast;
-use tine_common::locations::Location;
 use tine_symbols::symbols::*;
 use tine_types::{store::TypeStore, types};
 
@@ -47,47 +45,51 @@ impl TypeChecker {
     }
 
     fn option_builtin(&mut self) {
-        let param = self.make_type_param("T");
-        let param_id = param.id;
-        let type_params = vec![param];
+        let ty = self.types.well_known("Option");
         let enum_id = self.insert::<EnumSymbolId>(EnumSymbol {
             name: "Option".into(),
             public: true,
+            ty,
             ..Default::default()
         });
-        let none = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "None".into(),
-            owner: enum_id,
-            body: vec![],
-            ..Default::default()
-        });
+
+        let resolved = self.resolve(ty);
+        let params = resolved.as_params().unwrap();
+        assert_eq!(params.len(), 1);
+        let some_type = params[0].id;
         let some_arg = self.insert::<MemberSymbolId>(MemberSymbol {
             name: format!("_0"),
             public: true,
             owner: enum_id.into(),
-            ty: param_id,
+            ty: some_type,
             ..Default::default()
         });
         let some = self.insert::<VariantSymbolId>(VariantSymbol {
             name: "Some".into(),
             owner: enum_id,
             body: vec![some_arg],
+            ty,
             ..Default::default()
         });
-        let placeholder = self.declare_temporary_type(
-            &ast::Identifier::new("Option".to_string(), Location::default()),
-            &type_params,
-        );
-        self.attach_variant_symbols(enum_id, vec![none, some], type_params, placeholder);
+
+        let none = self.insert::<VariantSymbolId>(VariantSymbol {
+            name: "None".into(),
+            owner: enum_id,
+            body: vec![],
+            ..Default::default()
+        });
+
+        let enum_ = self.symbols.get_mut(enum_id);
+        enum_.variants = vec![some, none];
 
         self.add_method(enum_id, "isSome", vec![], &[], TypeStore::BOOLEAN);
         self.add_method(enum_id, "isNone", vec![], &[], TypeStore::BOOLEAN);
-        self.add_method(enum_id, "default", vec![param_id], &["default"], param_id);
+        self.add_method(enum_id, "default", vec![some_type], &["default"], some_type);
 
         let map_type_param = self.make_type_param("U");
         let map_type = self.intern(types::FunctionType {
             type_params: vec![],
-            params: vec![param_id],
+            params: vec![some_type],
             return_type: map_type_param.id,
         });
         self.add_method(enum_id, "map", vec![map_type], &["f"], map_type_param.id);

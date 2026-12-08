@@ -6,7 +6,7 @@ use tine_common::{
     locations::{Locatable, Location},
 };
 use tine_ir::{self as ir, Typed};
-use tine_symbols::symbols::*;
+use tine_symbols::{get_type_symbol_id, symbols::*};
 use tine_types::{display::display_type, types};
 
 use crate::{
@@ -138,7 +138,7 @@ impl TypeChecker {
     }
 
     fn list_methods_on_type(&self, t: types::TypeId) -> Vec<MethodSymbolId> {
-        let Some(type_symbol) = self.get_type_symbol_id(t) else {
+        let Some(type_symbol) = get_type_symbol_id(&self.symbols, &self.types, t) else {
             return vec![];
         };
         self.symbol_methods(type_symbol).to_vec()

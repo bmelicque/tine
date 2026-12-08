@@ -6,7 +6,7 @@ use tine_common::{
     locations::{Locatable, Location},
 };
 use tine_ir as ir;
-use tine_symbols::symbols::*;
+use tine_symbols::{get_type_symbol_id, symbols::*};
 use tine_types::{display::display_type, types};
 
 use crate::{
@@ -64,7 +64,7 @@ fn try_identifier_as_variant(
     expected: types::TypeId,
 ) -> Option<ir::Pattern> {
     let loc = pattern.loc();
-    let type_symbol = visitor.tc.get_type_symbol_id(expected)?;
+    let type_symbol = get_type_symbol_id(&visitor.tc.symbols, &visitor.tc.types, expected)?;
     let TypeSymbolId::Enum(e) = type_symbol else {
         return None;
     };
@@ -204,8 +204,8 @@ fn visit_call_pattern(
     expected: types::TypeId,
 ) -> Option<ir::CallPattern> {
     let (callee, symbol) = visit_pattern_callee(visitor, pattern.path, expected)?;
-    let (expected, sub) = visitor.tc.unwrap_type(expected);
-    if expected != visitor.tc.symbol_type_id(symbol) {
+    let (unwrapped, sub) = visitor.tc.unwrap_type(expected);
+    if unwrapped != visitor.tc.symbol_type_id(symbol) {
         visitor
             .tc
             .error(DiagnosticKind::InvalidTypeConstructor, callee.loc);
@@ -215,7 +215,7 @@ fn visit_call_pattern(
     let arguments = visit_call_body(visitor, pattern.args, body, sub)?;
     Some(ir::CallPattern {
         loc: pattern.loc,
-        ty: callee.ty,
+        ty: expected,
         callee: (callee.loc, symbol),
         arguments,
     })
@@ -238,7 +238,8 @@ fn visit_unit_length_callee(
 ) -> Option<(ir::Identifier, VariantSymbolId)> {
     debug_assert_eq!(path.len(), 1);
     let segment = path.segments.remove(0);
-    let e = visitor.tc.get_type_symbol_id(expected)?.as_enum()?;
+    let type_symbol_id = get_type_symbol_id(&visitor.tc.symbols, &visitor.tc.types, expected)?;
+    let e = type_symbol_id.as_enum()?;
     let expected_name = segment.ident.as_str();
     let variant = visitor
         .tc

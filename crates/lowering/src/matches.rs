@@ -168,6 +168,6 @@ fn literal_equals(value: Expression, literal: Pattern) -> Expression {
         loc: literal.loc(),
         left: Box::new(value),
         right: Box::new(literal),
-        op: BinaryOperator::LAnd,
+        op: BinaryOperator::EqEq,
     })
 }

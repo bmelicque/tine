@@ -54,8 +54,8 @@ impl CodeGenerator<'_, '_> {
 mod tests {
     use super::*;
     use swc_ecma_ast as swc;
+    use tine_checker::TypeChecker;
     use tine_common::{locations::Location, module_path::ModulePath};
-    use tine_symbols::table::SymbolTable;
     use tine_types::store::TypeStore;
 
     fn mock_expr() -> ir::Expression {
@@ -84,8 +84,10 @@ mod tests {
     }
 
     fn mock_generator() -> CodeGenerator<'static, 'static> {
-        let types = Box::leak(Box::new(TypeStore::new()));
-        let symbols = Box::leak(Box::new(SymbolTable::default()));
+        let tc = TypeChecker::new();
+        let (types, symbols) = tc.unbox();
+        let types = Box::leak(Box::new(types));
+        let symbols = Box::leak(Box::new(symbols));
         CodeGenerator::new(ModulePath::Virtual("".to_string()), types, symbols)
     }
 

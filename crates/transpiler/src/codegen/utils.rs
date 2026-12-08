@@ -103,6 +103,14 @@ pub fn unsafe_ident_from_str(name: &str) -> swc::Ident {
     }
 }
 
+pub fn number(value: f64) -> swc::Number {
+    swc::Number {
+        span: DUMMY_SP,
+        value,
+        raw: None,
+    }
+}
+
 pub fn create_str(text: &str) -> swc::Expr {
     swc::Expr::Lit(swc::Lit::Str(swc::Str {
         span: DUMMY_SP,
@@ -249,10 +257,34 @@ where
     }
 }
 
+pub fn bin_expr<L, R>(left: L, op: swc::BinaryOp, right: R) -> swc::BinExpr
+where
+    L: Into<swc::Expr>,
+    R: Into<swc::Expr>,
+{
+    swc::BinExpr {
+        span: DUMMY_SP,
+        left: Box::new(left.into()),
+        op,
+        right: Box::new(right.into()),
+    }
+}
+
 pub fn call<E>(callee: E, args: Vec<swc::Expr>) -> swc::CallExpr
 where
     E: Into<swc::Expr>,
 {
+    swc::CallExpr {
+        callee: swc::Callee::Expr(Box::new(callee.into())),
+        args: args.into_iter().map(Into::into).collect(),
+        ..Default::default()
+    }
+}
+pub fn method_call<E>(object: E, method: &str, args: Vec<swc::Expr>) -> swc::CallExpr
+where
+    E: Into<swc::Expr>,
+{
+    let callee = member(object.into(), method);
     swc::CallExpr {
         callee: swc::Callee::Expr(Box::new(callee.into())),
         args: args.into_iter().map(Into::into).collect(),

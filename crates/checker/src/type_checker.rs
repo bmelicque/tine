@@ -619,6 +619,10 @@ impl TypeChecker {
     pub(super) fn module_path(&self) -> &ModulePath {
         self.loader.get_name(self.current_module)
     }
+
+    pub fn unbox(self) -> (TypeStore, SymbolTable) {
+        (self.types, self.symbols)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
