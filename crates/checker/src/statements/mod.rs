@@ -84,7 +84,9 @@ impl TypeChecker {
         let docs = docs.map(|d| d.text);
         let definition = self.visit_function_expression(definition, docs)?;
         if let Some((_, s)) = definition.name {
-            self.symbols.get_mut(s).public = public
+            self.symbols.get_mut(s).public = public;
+            let name = self.symbol_name(s).to_string();
+            self.current_scope().bind(name, s.into());
         }
         Some(ir::FunctionDefinition {
             loc: definition.loc,
@@ -167,5 +169,6 @@ mod tests {
             .as_function()
             .expect("expected a function, not a method");
         assert!(checker.symbols.get(name).public);
+        assert!(checker.current_scope().has("foo"));
     }
 }

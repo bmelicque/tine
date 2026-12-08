@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ### Fixed
 
+- Fixed function definition visibility
 - Fixed nested types type inference
 - Fixed `Map` generated code
 - Removed unused runtime code when bundling generated code
