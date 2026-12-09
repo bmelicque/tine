@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "tine_ast"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ordered-float",
  "paste",
@@ -1981,7 +1981,7 @@ dependencies = [
 
 [[package]]
 name = "tine_checker"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "ordered-float",
@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "tine_cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2012,14 +2012,14 @@ dependencies = [
 
 [[package]]
 name = "tine_common"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "tine_macros",
 ]
 
 [[package]]
 name = "tine_expander"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "ordered-float",
@@ -2030,7 +2030,7 @@ dependencies = [
 
 [[package]]
 name = "tine_ir"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ordered-float",
  "paste",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "tine_lowering"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "tine_checker",
  "tine_common",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "tine_macros"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "convert_case",
  "proc-macro2",
@@ -2064,7 +2064,7 @@ dependencies = [
 
 [[package]]
 name = "tine_parser"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "logos",
@@ -2075,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "tine_server"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "tine_checker",
@@ -2091,7 +2091,7 @@ dependencies = [
 
 [[package]]
 name = "tine_symbols"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "tine_common",
  "tine_macros",
@@ -2100,7 +2100,7 @@ dependencies = [
 
 [[package]]
 name = "tine_transpiler"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "ordered-float",
@@ -2122,7 +2122,7 @@ dependencies = [
 
 [[package]]
 name = "tine_types"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "tinystr"
