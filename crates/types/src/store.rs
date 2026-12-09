@@ -44,6 +44,7 @@ impl TypeStore {
         });
         store.add_alias(element, "Element".into());
         store.add_array();
+        store.add_option();
         store.add_result();
         store.add_json();
         store.add_eq();
@@ -70,6 +71,20 @@ impl TypeStore {
             fields: vec![],
         });
         debug_assert_eq!(array_id, Self::ARRAY);
+    }
+
+    fn add_option(&mut self) {
+        let some_param = self.add_param("T".into(), None);
+        let some_id = self.add_unique(EnumType {
+            variants: vec![
+                Variant::new("Some".into(), some_param.id),
+                Variant::new("None".into(), TypeStore::UNIT),
+            ],
+            params: vec![some_param],
+            ..Default::default()
+        });
+        self.add_alias(some_id, "Option".into());
+        self.well_known.insert("Option".into(), some_id);
     }
 
     fn add_result(&mut self) {

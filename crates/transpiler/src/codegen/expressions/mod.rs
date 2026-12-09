@@ -9,10 +9,10 @@ mod utils;
 use super::{utils::ident_from_str, CodeGenerator};
 use crate::{
     codegen::{
-        expressions::utils::{assign_if_last_expressions, ident_to_declaration},
         statements::types::enums::TAG_SYMBOL,
         utils::{
-            call, create_str, internal_construct, internal_method_call, member, safe_ident_from_str,
+            bin_expr, call, internal_construct, internal_method_call, member, number,
+            safe_ident_from_str,
         },
     },
     ownership_analyser::OwnershipAction,
@@ -72,7 +72,7 @@ impl CodeGenerator<'_, '_> {
             IntLiteral(i) => ExpressionResult::from(self.handle_int_literal(i)),
             IntrinsicCall(i) => self.handle_intrinsic_call(i),
             IntrinsicConstruct(i) => self.handle_intrinsic_construct(i),
-            Match(m) => self.handle_match_expression(m),
+            Match(_) => panic!("match expressions should have been removed during lowering"),
             Member(m) => self.handle_member_expression(m),
             Method(m) => self.handle_method(m),
             StringLiteral(s) => self.handle_string_literal(s).into(),
@@ -114,7 +114,7 @@ impl CodeGenerator<'_, '_> {
 
     fn handle_for_expression(&mut self, node: ir::ForExpression) -> ExpressionResult {
         let temp = self.get_temp_id();
-        self.with_break_target(temp.clone(), |self_| ExpressionResult {
+        self.with_break_target(temp.clone(), node.ty, |self_| ExpressionResult {
             prelim_stmts: self_.for_to_swc_stmt(node),
             expr: temp.into(),
         })
@@ -122,7 +122,7 @@ impl CodeGenerator<'_, '_> {
 
     fn handle_for_in_expression(&mut self, node: ir::ForInExpression) -> ExpressionResult {
         let temp = self.get_temp_id();
-        self.with_break_target(temp.clone(), |self_| ExpressionResult {
+        self.with_break_target(temp.clone(), node.ty, |self_| ExpressionResult {
             prelim_stmts: self_.for_in_to_swc_stmt(node),
             expr: temp.into(),
         })
@@ -136,21 +136,6 @@ impl CodeGenerator<'_, '_> {
             params: swc_params,
             body: Box::new(swc_body),
             ..Default::default()
-        }
-    }
-
-    fn handle_match_expression(&mut self, node: ir::MatchExpression) -> ExpressionResult {
-        let temp = self.get_temp_id();
-        let decl = ident_to_declaration(temp.clone());
-        let mut stmts = self.handle_match_statement(node);
-        match stmts.last_mut() {
-            Some(swc::Stmt::If(i)) => assign_if_last_expressions(i, temp.clone()),
-            _ => panic!(),
-        }
-        stmts.insert(0, decl);
-        ExpressionResult {
-            prelim_stmts: stmts,
-            expr: temp.into(),
         }
     }
 
@@ -172,7 +157,7 @@ impl CodeGenerator<'_, '_> {
 
     pub fn handle_identifier(&mut self, node: ir::Identifier) -> swc::Expr {
         if let Some(wk) = self.wellknown.identifiers.get(&node.symbol) {
-            return wk.clone();
+            return wk(self, node);
         }
         if let SymbolId::Variant(v) = node.symbol {
             return self.handle_variant_construct(v);
@@ -194,7 +179,7 @@ impl CodeGenerator<'_, '_> {
     pub fn symbol_to_expr(&mut self, symbol: SymbolId) -> swc::Expr {
         let name = self.symbols.get_symbol(symbol).name();
         match self.is_from_std(symbol) {
-            true => member(ident_from_str("$").into(), name).into(),
+            true => member(ident_from_str("$"), name).into(),
             false => swc::Expr::Ident(safe_ident_from_str(name)),
         }
     }
@@ -278,6 +263,9 @@ impl CodeGenerator<'_, '_> {
     }
 
     pub fn handle_member_expression(&mut self, node: ir::MemberExpression) -> ExpressionResult {
+        if let Some(transform) = self.wellknown.members.get(&node.member.1) {
+            return transform(self, node.object);
+        }
         let obj_result = self.handle_host(node.object, false);
 
         let prop_name = &self.symbols.get(node.member.1).name;
@@ -335,7 +323,11 @@ impl CodeGenerator<'_, '_> {
         ExpressionResult { prelim_stmts, expr }
     }
 
-    fn handle_host(&mut self, node: Option<Box<ir::Expression>>, mutate: bool) -> ExpressionResult {
+    pub fn handle_host(
+        &mut self,
+        node: Option<Box<ir::Expression>>,
+        mutate: bool,
+    ) -> ExpressionResult {
         let Some(node) = node else {
             return ExpressionResult {
                 prelim_stmts: vec![],
@@ -346,7 +338,7 @@ impl CodeGenerator<'_, '_> {
         let result = self.handle_expression(*node);
         let expr = match is_reactive {
             true => call(
-                member(result.expr, if mutate { "$getMut" } else { "$get" }).into(),
+                member(result.expr, if mutate { "$getMut" } else { "$get" }),
                 vec![],
             )
             .into(),
@@ -414,27 +406,6 @@ impl CodeGenerator<'_, '_> {
         (prelim, args)
     }
 
-    fn handle_type_match(&mut self, node: ir::TypeMatch) -> ExpressionResult {
-        let obj_result = self.handle_expression(*node.expr);
-
-        let variant_name = &self.symbols.get(node.variant).name;
-        let expr = swc::BinExpr {
-            span: DUMMY_SP,
-            op: swc::BinaryOp::EqEqEq,
-            left: Box::new(swc::Expr::Member(swc::MemberExpr {
-                span: DUMMY_SP,
-                obj: Box::new(obj_result.expr),
-                prop: swc::MemberProp::Ident(ident_from_str(TAG_SYMBOL).into()),
-            })),
-            right: Box::new(create_str(variant_name)),
-        };
-
-        ExpressionResult {
-            prelim_stmts: obj_result.prelim_stmts,
-            expr: expr.into(),
-        }
-    }
-
     fn make_constructor(&self, expr_ty: types::TypeId, constructor: TypeSymbolId) -> swc::Expr {
         let type_args = match self.types.get(expr_ty) {
             types::Type::Ref(r) => &r.args,
@@ -464,4 +435,25 @@ impl CodeGenerator<'_, '_> {
             swc::Expr::Ident(safe_ident_from_str(name))
         }
     }
+
+    fn handle_type_match(&mut self, expr: ir::TypeMatch) -> ExpressionResult {
+        if let Some(matcher) = self.wellknown.type_matches.get(&expr.variant) {
+            return matcher(self, *expr.expr).into();
+        }
+        let result = self.handle_expression(*expr.expr);
+        let variant_index = self.find_variant_index(expr.variant);
+        result.map(|e| bin_expr(tag(e), swc::BinaryOp::EqEqEq, number(variant_index as f64)).into())
+    }
+    fn find_variant_index(&self, variant: VariantSymbolId) -> usize {
+        let enum_id = self.symbols.get(variant).owner;
+        let all_variants = &self.symbols.get(enum_id).variants;
+        all_variants
+            .into_iter()
+            .position(|&v| v == variant)
+            .unwrap()
+    }
+}
+
+fn tag(o: swc::Expr) -> swc::Expr {
+    member(o, TAG_SYMBOL).into()
 }

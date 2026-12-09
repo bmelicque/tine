@@ -1,3 +1,4 @@
+mod back_inference;
 mod binary;
 mod blocks;
 mod calls;

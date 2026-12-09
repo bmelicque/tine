@@ -80,19 +80,6 @@ impl CodeGenerator<'_, '_> {
     }
 }
 
-pub fn ident_to_declaration(ident: swc::Ident) -> swc::Stmt {
-    swc::Stmt::Decl(swc::Decl::Var(Box::new(swc::VarDecl {
-        kind: swc::VarDeclKind::Let,
-        decls: vec![swc::VarDeclarator {
-            span: DUMMY_SP,
-            name: swc::Pat::Ident(ident.into()),
-            init: None,
-            definite: false,
-        }],
-        ..Default::default()
-    })))
-}
-
 /// Transform the last statement of the block so it can handle assignment to an outer value.
 ///
 /// For example:

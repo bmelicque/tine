@@ -26,7 +26,9 @@
  * This way, nodes can be inserted in any order, but still be iterated layer by layer (breadth first)
  */
 class LayeredGraph {
-	layers = [];
+	constructor() {
+		this.layers = [];
+	}
 
 	/**
 	 * Check if a node exists within the graph
@@ -59,11 +61,14 @@ class LayeredGraph {
 	}
 }
 
-const stale = new LayeredGraph();
+let _stale;
+function stale() { return _stale ??= new LayeredGraph }
 /**
- * Graph of all the reactive values for which at least one ancestor's value has changed since last global update.
- */
-const dirty = new LayeredGraph();
+ * Graph of all the reactive values for which at least one ancestor's value has
+ * changed since last global update.
+*/
+let _dirty;
+function dirty() { return _dirty ??= new LayeredGraph }
 
 const scheduler = {
 	hasScheduled: false,
@@ -76,16 +81,16 @@ const scheduler = {
 
 	updateTree() {
 		this.hasScheduled = false;
-		if (!dirty.layers[1]) return;
-		stale.layers[1] = dirty.layers[1];
-		for (const depth of stale.layers) {
+		if (!dirty().layers[1]) return;
+		stale().layers[1] = dirty().layers[1];
+		for (const depth of stale().layers) {
 			if (!depth) continue;
 			for (const node of depth.values()) {
 				node.update();
 			}
 		}
-		stale.clear();
-		dirty.clear();
+		stale().clear();
+		dirty().clear();
 	},
 };
 
@@ -93,8 +98,10 @@ const scheduler = {
  * The basic reactive class, which provides graph utilities.
  */
 export class Reactive {
-	children = new Set();
-	registry = new FinalizationRegistry((ref) => this.children.delete(ref));
+	constructor() {
+		this.children = new Set();
+		this.registry = new FinalizationRegistry((ref) => this.children.delete(ref));
+	}
 
 	$clone() {
 		return this;
@@ -111,10 +118,6 @@ export class Reactive {
 			const child = ref.deref();
 			if (child) yield child;
 		}
-	}
-
-	toDOMNode() {
-		return this instanceof ListenerNode ? this : new ListenerNode([this], () => this.$get());
 	}
 }
 
@@ -175,12 +178,12 @@ export class Listener extends Reactive {
 	compute() {
 		const old = this.value;
 		this.value = this.getter();
-		dirty.remove(this);
+		dirty().remove(this);
 		return this.value !== old;
 	}
 
 	$get() {
-		if (dirty.has(this)) this.compute();
+		if (dirty().has(this)) this.compute();
 		return this.value;
 	}
 
@@ -188,13 +191,13 @@ export class Listener extends Reactive {
 	 * Mark all the subtree as dirty
 	 */
 	dirty() {
-		dirty.add(this);
+		dirty().add(this);
 		for (const child of this.iterateChildren()) child.dirty();
 	}
 
 	update() {
-		if (!dirty.has(this) || !this.compute()) return;
-		for (const child of this.iterateChildren()) stale.add(child);
+		if (!dirty().has(this) || !this.compute()) return;
+		for (const child of this.iterateChildren()) stale().add(child);
 	}
 }
 
@@ -226,8 +229,6 @@ export class WritableComputed extends Listener {
  * Reactive DOM node
  */
 export class ListenerNode extends Listener {
-	static signalKey = Symbol();
-
 	constructor(signal) {
 		super([signal], () => signal.$get());
 		this.node = this.toNode();
@@ -237,7 +238,7 @@ export class ListenerNode extends Listener {
 		const node = toNode(this.value);
 		// This prevents the ReactiveNode from being garbage collected
 		// while the associated node is still in the DOM
-		node[ListenerNode.signalKey] = this;
+		node[ListenerNode.signalKey ??= Symbol()] = this;
 		return node;
 	}
 
@@ -246,7 +247,7 @@ export class ListenerNode extends Listener {
 	}
 
 	update() {
-		if (!dirty.has(this) || !this.compute()) return;
+		if (!dirty().has(this) || !this.compute()) return;
 		const newNode = this.toNode();
 		this.node.parentNode.replaceChild(newNode, this.node);
 		this.node = newNode;
@@ -255,13 +256,11 @@ export class ListenerNode extends Listener {
 
 
 export class ListenerNodeList extends Listener {
-	static signalKey = Symbol();
-
 	constructor(list) {
 		super([list], () => list.$get());
 		this.start = new Comment();
 		this.end = new Comment();
-		this.end[ListenerNodeList.signalKey] = this;
+		this.end[ListenerNodeList.signalKey ??= Symbol()] = this;
 	}
 
 	attach(element) {
@@ -270,7 +269,7 @@ export class ListenerNodeList extends Listener {
 		for (let child of this.value) appendChild(fragment, child);
 		fragment.appendChild(this.end);
 		element.appendChild(fragment);
-		this.end[ListenerNodeList.signalKey] = this;
+		this.end[ListenerNodeList.signalKey ??= Symbol()] = this;
 	}
 
 	clear() {
@@ -290,7 +289,7 @@ export class ListenerNodeList extends Listener {
 	}
 
 	update() {
-		if (!dirty.has(this) || !this.compute()) return;
+		if (!dirty().has(this) || !this.compute()) return;
 		this.clear();
 		this.populate();
 	}
@@ -311,14 +310,14 @@ export class ListenerAttr extends Listener {
 	}
 
 	update() {
-		if (!dirty.has(this) || !this.compute()) return;
+		if (!dirty().has(this) || !this.compute()) return;
 		setAttribute(this.element, this.name, this.value);
 	}
 }
 
 /**
  * Two-way bound node attribute
- * 
+ *
  * @example
  * ```tine
  * <input type="text" value={state} />
@@ -326,8 +325,6 @@ export class ListenerAttr extends Listener {
  *
  */
 export class BoundAttr extends Listener {
-	static signalKey = Symbol();
-
 	constructor(state, element, name) {
 		super([state], () => state.$get());
 		this.state = state;
@@ -354,7 +351,7 @@ export class BoundAttr extends Listener {
 	}
 
 	update() {
-		if (!dirty.has(this) || !this.compute()) return;
+		if (!dirty().has(this) || !this.compute()) return;
 		setAttribute(this.element, this.name, this.value);
 	}
 }

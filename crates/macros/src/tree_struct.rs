@@ -44,6 +44,9 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut input: DeriveInput = syn::parse2(item)?;
     let name = input.ident.clone();
 
+    let generics = input.generics.clone();
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+
     let fields = match &mut input.data {
         Data::Struct(s) => match &mut s.fields {
             Fields::Named(f) => f,
@@ -72,12 +75,12 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
 
     let typed_impl = match &args.ty {
         Some(expr) => quote! {
-            impl Typed for #name {
+            impl #impl_generics Typed for #name #ty_generics #where_clause {
                 fn ty(&self) -> ::tine_types::types::TypeId { #expr }
             }
         },
         None if !args.untyped => quote! {
-            impl Typed for #name {
+            impl #impl_generics Typed for #name #ty_generics #where_clause {
                 fn ty(&self) -> ::tine_types::types::TypeId { self.ty }
             }
         },
@@ -105,11 +108,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
 
         #typed_impl
 
-        impl Locatable for #name {
+        impl #impl_generics Locatable for #name #ty_generics #where_clause {
             fn loc(&self) -> ::tine_common::locations::Location { self.loc }
         }
 
-        impl #name {
+        impl #impl_generics #name #ty_generics #where_clause {
             pub fn push_children<'a>(&'a self, stack: &mut Vec<crate::Node<'a>>) {
                 #(#pushes)*
             }

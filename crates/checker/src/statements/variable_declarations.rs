@@ -10,8 +10,7 @@ impl TypeChecker {
         &mut self,
         node: ast::VariableDeclaration,
     ) -> Option<ir::VariableDeclaration> {
-        let hint = node.annotation.map(|a| self.visit_type(a));
-
+        let hint = self.visit_type_hint(node.annotation);
         let value = self.visit_init_value(node.value, hint)?;
         let ty = hint.unwrap_or(value.ty());
 
@@ -25,6 +24,14 @@ impl TypeChecker {
             pattern,
             value,
         })
+    }
+
+    fn visit_type_hint(&mut self, annotation: Option<ast::Type>) -> Option<types::TypeId> {
+        let annotation = annotation?;
+        let hint = self.visit_type(annotation);
+        let hint = self.instantiate(hint, vec![]);
+        let hint = self.infer(hint);
+        hint
     }
 
     fn visit_init_value(

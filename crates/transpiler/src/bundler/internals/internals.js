@@ -17,13 +17,21 @@ export class Option {
 	}
 
 	/**
-	 * 
 	 * @template T
 	 * @param {T | undefined} value 
 	 * @returns {Option<T>}
 	 */
-	static $from(value) {
-		return t == null ? Option.None() : Option.Some(t)
+	static $wrap(value) {
+		return value == null ? Option.None() : Option.Some(value);
+	}
+
+	/**
+	 * @template T
+	 * @param {T | undefined} value 
+	 * @returns {Option<T>}
+	 */
+	$unwrap() {
+		return this.$tag === 1 ? this._0 : undefined;
 	}
 
 	$clone() {
@@ -129,17 +137,11 @@ export class Json {
 
 	asObject() {
 		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
-		return isObject ? Option.Some(new JsonObject(this.data)) : Option.None;
-	}
-}
-
-export class JsonObject {
-	constructor(object) {
-		this.object = object;
+		return isObject ? Option.Some(new Json(this.data)) : Option.None();
 	}
 
 	get(field) {
-		return this.object.hasOwnProperty(field) ? Option.Some(new Json(this.object[field])) : Option.None();
+		return this.data.hasOwnProperty(field) ? Option.Some(new Json(this.data[field])) : Option.None();
 	}
 }
 
@@ -252,9 +254,12 @@ export function hashInt(value) {
 }
 
 // Handling floats: use TypedArrays to handle a f64 as two i32.
-const floatBuffer = new Float64Array(1);
-const intView = new Int32Array(floatBuffer.buffer);
+let floatBuffer, intView;
 export function hashFloat(n) {
+	if (floatBuffer === undefined) {
+		floatBuffer = new Float64Array(1);
+		intView = new Int32Array(floatBuffer.buffer);
+	}
 	floatBuffer[0] = n;
 	return hashCombine(intView[0], intView[1]);
 }
@@ -375,12 +380,13 @@ export class Map {
 
 	get(key) {
 		const r = this._probe(key);
-		return r >= 0 ? this.values[r] : undefined;
+		return r >= 0 ? Option.Some(this.values[r]) : Option.None();
 	}
 
 	insert(key, value) {
 		this._maybeGrow();
 		let r = this._probe(key);
+		let existed = r >= 0;
 		if (r < 0) {
 			r = -(r + 1);
 			if (this.state[r] === DELETED) this.tombstones--;
@@ -389,18 +395,20 @@ export class Map {
 			this.count++;
 		}
 		this.values[r.idx] = value;
+		return existed;
 	}
 
-	delete(key) {
+	remove(key) {
 		const r = this._probe(key);
-		if (r < 0) return false;
+		if (r < 0) return Option.None();
+		const result = this.values[r];
 		this.state[r] = DELETED;
 		// release the key and value
 		this.keys[r] = undefined;
 		this.values[r] = undefined;
 		this.count--;
 		this.tombstones++;
-		return true;
+		return Option.Some(result);
 	}
 
 	// Grow if occupied+tombstones is more than ~70% of capacity.
@@ -437,5 +445,49 @@ export class Map {
 		this.keys[idx] = key;
 		this.values[idx] = value;
 		this.count++;
+	}
+}
+
+/**
+ * A thin wrapper around a regular object that implements the same methods as
+ * `Map`.
+ * 
+ * This serves as a light-weight alternative for it when the key type can be
+ * proven to be primitive.
+ */
+export class LightMap {
+	constructor() {
+		this.data = Object.create(null);
+	}
+
+	static new() {
+		return new LightMap();
+	}
+
+	$toMap() {
+		const size = Object.keys(this.data).length;
+		let capacity = 1;
+		if ((size & (size - 1) === 0)) capacity = size;
+		else while (capacity < size) capacity <<= 1;
+		if ((size / capacity) > 0.7) capacity <<= 1;
+		const map = new Map(capacity);
+		for (const key in this.data) map.insert(key, this.data[key]);
+		return map;
+	}
+
+	get(key) {
+		return Option.$from(this.data[key]);
+	}
+
+	insert(key, value) {
+		const result = this.get(key);
+		this.data[key] = value;
+		return result;
+	}
+
+	remove(key) {
+		const result = this.get(key);
+		delete this.data[key];
+		return result;
 	}
 }

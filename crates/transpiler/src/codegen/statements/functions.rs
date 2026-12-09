@@ -83,7 +83,7 @@ impl CodeGenerator<'_, '_> {
         let constructor = self.generate_constructor_name(method.owner.into(), &method.owner_args);
         let left = match self.is_static(&node) {
             true => member(constructor, &method.name).into(),
-            false => member(member(constructor, "prototype").into(), &method.name).into(),
+            false => member(member(constructor, "prototype"), &method.name).into(),
         };
         let right = self.handle_function(node.params, node.body).into();
 

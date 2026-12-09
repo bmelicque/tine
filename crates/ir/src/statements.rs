@@ -32,6 +32,8 @@ pub struct Assignment {
     /// - an identifier
     /// - a member expression
     /// - a indirection (`*` + identifier)
+    /// - a tuple where elements are valid assignees
+    /// - a struct where field values are valid assignees
     pub pattern: Expression,
     pub operator: AssignOperator,
     #[child]

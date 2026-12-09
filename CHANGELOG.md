@@ -4,6 +4,24 @@ All meaningful changes to this project will be written here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
+## [0.3.1] - 2026-12-09
+
+### Added
+
+- Added documentation for `@derive`
+- Added optimizations for emitted `Option`s
+- Added optimizations for emitted `Map`s
+
+### Fixed
+
+- Fixed function definition visibility
+- Fixed permissive typings on variable declarations
+- Fixed type comparison with traits
+- Fixed type checking within pattern matching 
+- Fixed nested types type inference
+- Fixed `Map` generated code
+- Removed unused runtime code when bundling generated code
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

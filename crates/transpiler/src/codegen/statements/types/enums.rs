@@ -358,9 +358,9 @@ impl CodeGenerator<'_, '_> {
 
     /// `Object.assign(this, src.$get())`
     fn make_enum_object_assign(&mut self) -> swc::ExprStmt {
-        let object_assign = member(ident_from_str("Object").into(), "assign");
+        let object_assign = member(ident_from_str("Object"), "assign");
         let copied_source = swc::CallExpr {
-            callee: swc::Callee::Expr(member(ident_from_str("src").into(), "$get").into()),
+            callee: swc::Callee::Expr(member(ident_from_str("src"), "$get").into()),
             ..Default::default()
         };
         let call = swc::CallExpr {
@@ -395,7 +395,7 @@ fn tags_test() -> swc::BinExpr {
         swc::Expr::This(swc::ThisExpr { span: DUMMY_SP }),
         TAG_SYMBOL,
     );
-    let src_tag = member(ident_from_str(SRC_NAME).into(), TAG_SYMBOL);
+    let src_tag = member(ident_from_str(SRC_NAME), TAG_SYMBOL);
     swc::BinExpr {
         span: DUMMY_SP,
         op: swc::BinaryOp::EqEqEq,

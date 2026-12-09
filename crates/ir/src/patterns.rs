@@ -7,7 +7,9 @@ use crate::{
     ir_enum, BooleanLiteral, FloatLiteral, Identifier, IntLiteral, PushNodes, StringLiteral, Typed,
 };
 
-ir_enum!(Pattern {
+ir_enum!(
+    @typed
+    Pattern {
     Boolean(BooleanLiteral),
     Float(FloatLiteral),
     Integer(IntLiteral),

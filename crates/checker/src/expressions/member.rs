@@ -196,30 +196,6 @@ impl TypeChecker {
         }
     }
 
-    pub fn get_type_symbol_id(&self, mut ty: types::TypeId) -> Option<TypeSymbolId> {
-        while let types::Type::Ref(r) = self.resolve(ty) {
-            ty = r.inner
-        }
-        self.symbols
-            .find_id::<StructSymbolId, _>(|s| s.ty == ty)
-            .map(Into::into)
-            .or_else(|| {
-                self.symbols
-                    .find_id::<EnumSymbolId, _>(|s| s.ty == ty)
-                    .map(Into::into)
-            })
-            .or_else(|| {
-                self.symbols
-                    .find_id::<PrimitiveTypeSymbolId, _>(|s| s.ty == ty)
-                    .map(Into::into)
-            })
-            .or_else(|| {
-                self.symbols
-                    .find_id::<TraitSymbolId, _>(|s| s.ty == ty)
-                    .map(Into::into)
-            })
-    }
-
     pub(crate) fn is_visible(&self, symbol: SymbolId) -> bool {
         if self.symbols.is_public(symbol) {
             return true;
