@@ -457,11 +457,22 @@ export class Map {
  */
 export class LightMap {
 	constructor() {
-		this.data = {};
+		this.data = Object.create(null);
 	}
 
 	static new() {
 		return new LightMap();
+	}
+
+	$toMap() {
+		const size = Object.keys(this.data).length;
+		let capacity = 1;
+		if ((size & (size - 1) === 0)) capacity = size;
+		else while (capacity < size) capacity <<= 1;
+		if ((size / capacity) > 0.7) capacity <<= 1;
+		const map = new Map(capacity);
+		for (const key in this.data) map.insert(key, this.data[key]);
+		return map;
 	}
 
 	get(key) {

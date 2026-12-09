@@ -1,3 +1,4 @@
+mod map;
 mod option;
 
 use std::collections::HashMap;
@@ -45,6 +46,7 @@ impl WellknownSymbols {
         self.functions(symbols);
 
         self.option(symbols);
+        self.map(symbols);
         self.json(symbols);
 
         self.eq_trait(symbols);
