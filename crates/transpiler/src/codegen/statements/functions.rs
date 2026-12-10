@@ -7,26 +7,29 @@ use swc_ecma_ast as swc;
 use tine_common::locations::Location;
 use tine_ir as ir;
 use tine_symbols::symbols::*;
+use tine_types::types;
 
 impl CodeGenerator<'_, '_> {
     pub fn handle_function_definition(&mut self, node: ir::FunctionDefinition) -> swc::Stmt {
         match node.name.1 {
-            ir::FunctionName::Function(f) => self.handle_regular_function(node, f),
+            ir::FunctionName::Function(f) => self.handle_regular_function(node, f).into(),
             ir::FunctionName::StaticMethod(m) => self.handle_static_method(node, m),
         }
     }
 
-    fn handle_regular_function(
+    pub fn handle_regular_function(
         &mut self,
         node: ir::FunctionDefinition,
         name: FunctionSymbolId,
-    ) -> swc::Stmt {
+    ) -> swc::FnDecl {
         let name = &self.symbols.get(name).name;
-        swc::Stmt::Decl(swc::Decl::Fn(swc::FnDecl {
+        let type_params = self.get_type_params(node.ty);
+
+        swc::FnDecl {
             ident: safe_ident_from_str(name),
             declare: false,
-            function: Box::new(self.handle_function(node.params, node.body)),
-        }))
+            function: Box::new(self.handle_function(type_params, node.params, node.body)),
+        }
     }
 
     pub fn handle_static_method(
@@ -37,6 +40,7 @@ impl CodeGenerator<'_, '_> {
         let method = self.symbols.get(name);
         let constructor = self.generate_constructor_name(method.owner.into(), &method.owner_args);
 
+        let type_params = self.get_type_params(node.ty);
         let name = self.symbol_name(name);
 
         let left =
@@ -44,7 +48,7 @@ impl CodeGenerator<'_, '_> {
 
         let right = Box::new(swc::Expr::Fn(swc::FnExpr {
             ident: None,
-            function: Box::new(self.handle_function(node.params, node.body)),
+            function: Box::new(self.handle_function(type_params, node.params, node.body)),
         }));
 
         swc::Stmt::Expr(swc::ExprStmt {
@@ -59,16 +63,14 @@ impl CodeGenerator<'_, '_> {
 
     pub fn handle_function(
         &mut self,
+        type_params: Vec<types::TypeParam>,
         params: Vec<(Location, VariableSymbolId)>,
         body: ir::Block,
     ) -> swc::Function {
-        let params = params
-            .iter()
-            .map(|p| swc::Param {
-                span: DUMMY_SP,
-                decorators: vec![],
-                pat: swc::Pat::Ident(safe_ident_from_str(&self.symbols.get(p.1).name).into()),
-            })
+        let params = self
+            .handle_function_params(type_params, params)
+            .into_iter()
+            .map(Into::into)
             .collect();
 
         swc::Function {
@@ -85,7 +87,10 @@ impl CodeGenerator<'_, '_> {
             true => member(constructor, &method.name).into(),
             false => member(member(constructor, "prototype"), &method.name).into(),
         };
-        let right = self.handle_function(node.params, node.body).into();
+        let type_params = self.get_type_params(node.ty);
+        let right = self
+            .handle_function(type_params, node.params, node.body)
+            .into();
 
         swc::Stmt::Expr(swc::ExprStmt {
             span: DUMMY_SP,
@@ -95,6 +100,31 @@ impl CodeGenerator<'_, '_> {
                 ..Default::default()
             })),
         })
+    }
+
+    pub fn get_type_params(&mut self, ty: types::TypeId) -> Vec<types::TypeParam> {
+        self.resolve(ty)
+            .as_function()
+            .expect("expected a function")
+            .type_params
+            .clone()
+    }
+
+    pub fn handle_function_params(
+        &mut self,
+        type_params: Vec<types::TypeParam>,
+        params: Vec<(Location, VariableSymbolId)>,
+    ) -> Vec<swc::Pat> {
+        let type_params = type_params
+            .into_iter()
+            .filter(|tp| self.kept_params.contains(tp))
+            .map(|tp| safe_ident_from_str(&tp.name).into())
+            .collect::<Vec<_>>();
+        let params = params
+            .into_iter()
+            .map(|p| safe_ident_from_str(&self.symbols.get(p.1).name).into())
+            .collect::<Vec<_>>();
+        vec![type_params, params].concat()
     }
 
     fn is_static(&mut self, def: &ir::MethodDefinition) -> bool {

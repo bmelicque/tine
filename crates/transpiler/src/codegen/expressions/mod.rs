@@ -20,7 +20,6 @@ use crate::{
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_checker::substitutions::Substitutions;
-use tine_common::locations::Location;
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
 use tine_types::types;
@@ -129,30 +128,15 @@ impl CodeGenerator<'_, '_> {
     }
 
     fn handle_function_expression(&mut self, node: ir::FunctionExpression) -> swc::ArrowExpr {
-        let swc_params = self.function_params_to_swc(node.params);
+        let type_params = self.get_type_params(node.ty);
+        let params = self.handle_function_params(type_params, node.params);
         let swc_body = self.handle_block_stmt(node.body).into();
 
         swc::ArrowExpr {
-            params: swc_params,
+            params,
             body: Box::new(swc_body),
             ..Default::default()
         }
-    }
-
-    pub fn function_params_to_swc(
-        &mut self,
-        params: Vec<(Location, VariableSymbolId)>,
-    ) -> Vec<swc::Pat> {
-        params
-            .into_iter()
-            .map(|param| {
-                let name = &self.symbols.get(param.1).name;
-                swc::Pat::Ident(swc::BindingIdent {
-                    id: safe_ident_from_str(name),
-                    type_ann: None,
-                })
-            })
-            .collect()
     }
 
     pub fn handle_identifier(&mut self, node: ir::Identifier) -> swc::Expr {

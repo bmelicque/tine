@@ -78,7 +78,8 @@ impl TypeChecker {
         }
 
         segments.push_front(next_segment);
-        self.visit_static_method_path(enum_.ty, segments)
+        let host = enum_.symbol.as_type_symbol_id().unwrap();
+        self.visit_static_method_path(host, enum_.ty, segments)
     }
 
     fn visit_enum_path_in_struct(&mut self, enum_: ir::Identifier) -> Option<ir::Expression> {

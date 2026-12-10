@@ -57,7 +57,8 @@ impl TypeChecker {
             self.error(DiagnosticKind::ExpectedFunctionGotType, ident.loc);
             return None;
         };
-        self.visit_static_method_path(ident.ty, segments)
+        let host = ident.symbol.as_type_symbol_id().unwrap();
+        self.visit_static_method_path(host, ident.ty, segments)
     }
 
     /// Visit structs used in a constructor context (ie followed by braces).

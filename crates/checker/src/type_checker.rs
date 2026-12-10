@@ -11,7 +11,7 @@ use tine_common::{
 };
 use tine_ir::{self as ir, Typed};
 use tine_parser::ProjectParser;
-use tine_symbols::{symbols::*, table::*};
+use tine_symbols::{get_type_symbol_id, symbols::*, table::*};
 use tine_types::{store::TypeStore, types};
 
 use crate::loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader};
@@ -350,6 +350,13 @@ impl TypeChecker {
             TypeSymbolId::Primitive(s) => &self.symbols.get(s).methods,
             TypeSymbolId::Struct(s) => &self.symbols.get(s).methods,
             TypeSymbolId::Trait(s) => &self.symbols.get(s).methods,
+            TypeSymbolId::Alias(s) => {
+                let ty = self.symbols.get(s).ty;
+                match get_type_symbol_id(&self.symbols, &self.types, ty) {
+                    Some(s) => self.symbol_methods(s),
+                    None => Box::leak(Box::new([])),
+                }
+            }
         }
     }
     pub fn symbol_methods_mut<'s, S>(&'s mut self, symbol: S) -> &'s mut Vec<MethodSymbolId>
@@ -362,6 +369,13 @@ impl TypeChecker {
             TypeSymbolId::Primitive(s) => &mut self.symbols.get_mut(s).methods,
             TypeSymbolId::Struct(s) => &mut self.symbols.get_mut(s).methods,
             TypeSymbolId::Trait(s) => &mut self.symbols.get_mut(s).methods,
+            TypeSymbolId::Alias(s) => {
+                let ty = self.symbols.get(s).ty;
+                match get_type_symbol_id(&self.symbols, &self.types, ty) {
+                    Some(s) => self.symbol_methods_mut(s),
+                    None => Box::leak(Box::new(vec![])),
+                }
+            }
         }
     }
 

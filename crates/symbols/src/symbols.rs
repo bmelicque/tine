@@ -92,6 +92,7 @@ pub enum TypeSymbolId {
     Enum(EnumSymbolId),
     Trait(TraitSymbolId),
     Primitive(PrimitiveTypeSymbolId),
+    Alias(TypeAliasSymbolId),
 }
 impl TypeSymbolId {
     pub fn as_enum(&self) -> Option<EnumSymbolId> {
@@ -113,6 +114,7 @@ impl From<TypeSymbolId> for SymbolId {
             TypeSymbolId::Struct(t) => t.into(),
             TypeSymbolId::Trait(t) => t.into(),
             TypeSymbolId::Primitive(t) => t.into(),
+            TypeSymbolId::Alias(t) => t.into(),
         }
     }
 }
@@ -136,6 +138,8 @@ pub struct PrimitiveTypeSymbolId(pub(crate) usize);
 pub struct TypeAliasSymbolId(pub(crate) usize);
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MethodSymbolId(pub(crate) usize);
+impl_as_id!(MethodSymbolId, Method, as_method);
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TraitSymbolId(pub(crate) usize);
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]

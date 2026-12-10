@@ -86,7 +86,7 @@ impl TypeChecker {
             return None;
         };
         let ty = self.symbol_type_id(sym);
-        self.visit_static_method_path(ty, segments)
+        self.visit_static_method_path(sym.into(), ty, segments)
     }
 
     fn visit_trait_path(
@@ -111,6 +111,7 @@ impl TypeChecker {
             Some(TypeSymbolId::Enum(s)) => self.visit_enum_path(s, segments, ctx),
             Some(TypeSymbolId::Primitive(s)) => self.visit_primitive_path(s, segments, ctx),
             Some(TypeSymbolId::Trait(_)) => self.visit_trait_path(segments),
+            Some(TypeSymbolId::Alias(s)) => self.visit_type_alias_path(s.into(), segments, ctx),
             None => {
                 let loc = segments[0].loc;
                 self.error(DiagnosticKind::InvalidMember, loc);

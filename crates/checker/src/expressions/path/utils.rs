@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use tine_ast as ast;
 use tine_common::diagnostics::DiagnosticKind;
 use tine_ir as ir;
-use tine_symbols::symbols::{MethodReceiverKind, MethodSymbol, SymbolId};
+use tine_symbols::symbols::*;
 use tine_types::types;
 
 use crate::TypeChecker;
@@ -50,14 +50,15 @@ impl TypeChecker {
     /// (the one containing the method's name).
     pub(super) fn visit_static_method_path(
         &mut self,
-        host: types::TypeId,
+        host: TypeSymbolId,
+        host_type: types::TypeId,
         mut segments: VecDeque<ast::PathSegment>,
     ) -> Option<ir::Expression> {
         let method_segment = segments.pop_front().unwrap();
         let method_name = method_segment.ident.as_str();
         let loc = method_segment.loc;
         self.assert_path_end(&segments).ok()?;
-        let symbol = self.find_method(host, method_name, is_static);
+        let symbol = self.find_method(host_type, method_name, is_static);
         let Some(result) = symbol else {
             let member = method_segment.ident.as_str().to_string();
             self.error(DiagnosticKind::UnknownMember { member }, loc);
@@ -70,7 +71,14 @@ impl TypeChecker {
                 return None;
             }
         };
-        self.symbols.get_mut(symbol).access.read(loc);
+        let symbol = if let types::Type::Param(_) = self.resolve(host_type) {
+            let mut symbol = self.symbols.get(symbol).clone();
+            symbol.owner = host;
+            self.symbols.insert::<MethodSymbolId>(symbol)
+        } else {
+            self.symbols.get_mut(symbol).access.read(loc);
+            symbol
+        };
         Some(ir::Expression::Identifier(ir::Identifier {
             ty,
             loc,

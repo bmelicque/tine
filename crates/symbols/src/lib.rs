@@ -34,4 +34,9 @@ pub fn get_type_symbol_id(
                 .find_id::<TraitSymbolId, _>(|s| s.ty == ty)
                 .map(Into::into)
         })
+        .or_else(|| {
+            symbols
+                .find_id::<TypeAliasSymbolId, _>(|s| s.ty == ty)
+                .map(Into::into)
+        })
 }
