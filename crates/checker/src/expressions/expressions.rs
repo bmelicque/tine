@@ -61,10 +61,7 @@ impl TypeChecker {
             );
         }
 
-        let ty = self.intern(TypeRef {
-            inner: TypeStore::ARRAY,
-            args: vec![element_type],
-        });
+        let ty = self.types.to_array(element_type);
         ir::ArrayExpression {
             loc: node.loc,
             elements,
@@ -199,7 +196,7 @@ mod tests {
         assert_eq!(
             result,
             Type::Ref(TypeRef {
-                inner: TypeStore::ARRAY,
+                target: checker.types.well_known("Array"),
                 args: vec![TypeStore::INTEGER],
             })
         );
@@ -228,7 +225,7 @@ mod tests {
         assert_eq!(
             result,
             Type::Ref(TypeRef {
-                inner: TypeStore::ARRAY,
+                target: checker.types.well_known("Array"),
                 args: vec![TypeStore::INTEGER],
             })
         );

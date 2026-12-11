@@ -1,7 +1,7 @@
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types};
+use tine_types::types;
 
 use crate::codegen::{
     statements::{assignments::assignment, utils::declare_const},
@@ -17,7 +17,7 @@ impl CodeGenerator<'_, '_> {
             Tuple(_) => {
                 internal_method_call("cloneArray", vec![self.this_field(field).into()]).into()
             }
-            Ref(t) if t.inner == TypeStore::ARRAY => {
+            Ref(t) if t.target == self.types.well_known("Array") => {
                 internal_method_call("cloneArray", vec![self.this_field(field).into()]).into()
             }
             Param(_) => internal_method_call("clone", vec![self.this_field(field).into()]).into(),
@@ -49,7 +49,7 @@ impl CodeGenerator<'_, '_> {
                 target.clone(),
                 internal_method_call("set", vec![target.into(), src.into()]).into(),
             ),
-            Ref(t) if t.inner == TypeStore::ARRAY => {
+            Ref(t) if t.target == self.types.well_known("Array") => {
                 self.set_array_field(target, src, t.args[0]).into()
             }
             Tuple(t) => self.set_tuple_field(target, src, t).into(),

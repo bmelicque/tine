@@ -26,17 +26,11 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
             format!("fn({}){}", params, return_type)
         }
         Type::Generic(_) => "generic".into(),
-        Type::Listener(t) => {
-            format!("Computed<{}>", display_type(store, t.inner))
-        }
         Type::Integer => "int".into(),
         Type::Param(t) => display_type_param(store, t),
         Type::Placeholder(_) => "{unknown}".into(),
         Type::Ref(t) => display_type_ref(store, t),
         Type::SelfType => "Self".into(),
-        Type::Signal(t) => {
-            format!("${}", display_type(store, t.inner))
-        }
         Type::String => "str".into(),
         Type::Struct(t) => display_struct_type(store, t),
         Type::Trait(t) => display_trait(store, t),
@@ -71,10 +65,11 @@ fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {
 }
 
 fn display_type_ref(store: &TypeStore, t: &TypeRef) -> String {
-    if t.inner == TypeStore::ARRAY {
+    if t.target == store.well_known("Array") {
+        assert_eq!(t.args.len(), 1);
         return format!("{}[]", display_type(store, t.args[0]));
     }
-    if t.inner == store.well_known("Result") {
+    if t.target == store.well_known("Result") {
         assert_eq!(t.args.len(), 2);
         let ok = display_type(store, t.args[0]);
         let error = display_type(store, t.args[1]);
@@ -82,7 +77,7 @@ fn display_type_ref(store: &TypeStore, t: &TypeRef) -> String {
     }
 
     let args = display_type_args(store, &t.args);
-    format!("{}{}", display_type(store, t.inner), args)
+    format!("{}{}", display_type(store, t.target), args)
 }
 fn display_type_args(store: &TypeStore, args: &[TypeId]) -> String {
     if args.len() == 0 {

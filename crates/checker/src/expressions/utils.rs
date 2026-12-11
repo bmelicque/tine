@@ -24,7 +24,7 @@ impl TypeChecker {
     where
         F: FnMut(&MethodSymbol) -> bool,
     {
-        let host = self.deref_type(host);
+        let host = self.deref_reactive(host);
         let (host, sub) = self.unwrap_type(host);
         let methods = match self.resolve(host) {
             types::Type::Param(p) => self.list_methods_on_param(p),
@@ -166,16 +166,9 @@ impl TypeChecker {
         Some((member, member_ty))
     }
 
-    pub fn deref_type(&self, ty: types::TypeId) -> types::TypeId {
-        match self.resolve(ty) {
-            types::Type::Signal(t) => t.inner,
-            types::Type::Listener(t) => t.inner,
-            _ => ty,
-        }
-    }
     pub fn unwrap_type(&self, ty: types::TypeId) -> (types::TypeId, Substitutions) {
         let (host, generic_args) = match self.resolve(ty) {
-            types::Type::Ref(r) => (r.inner, r.args),
+            types::Type::Ref(r) => (r.target, r.args),
             _ => (ty, vec![]),
         };
         let host_ty = self.resolve(host);

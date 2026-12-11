@@ -141,7 +141,7 @@ impl TypeChecker {
         use types::Type::*;
         match self.resolve(ty) {
             Boolean | Integer | Float | String => true,
-            Ref(r) if r.inner == TypeStore::ARRAY => self.is_equatable(r.args[0]),
+            Ref(r) if self.types.is_array_id(r.target) => self.is_equatable(r.args[0]),
             Tuple(t) => t.elements.into_iter().all(|e| self.is_equatable(e)),
             _ => false,
         }

@@ -55,7 +55,7 @@ impl TypeChecker {
 
     fn instantiate_type_hint(&mut self, ty: types::TypeId) -> types::TypeId {
         let (ty, args) = match self.resolve(ty) {
-            types::Type::Ref(r) => (r.inner, r.args),
+            types::Type::Ref(r) => (r.target, r.args),
             _ => (ty, vec![]),
         };
         self.instantiate(ty, args)

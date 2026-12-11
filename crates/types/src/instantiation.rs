@@ -46,9 +46,7 @@ impl TypeStore {
             Function(ty) => self.apply_function(ty, substitutions),
             Generic(ty) => self.apply(ty.def, substitutions),
             Param(ty) => self.apply_param(ty, substitutions),
-            Listener(ty) => self.apply_listener(ty, substitutions),
             Ref(ty) => self.apply_ref(ty, substitutions),
-            Signal(ty) => self.apply_signal(ty, substitutions),
             Struct(ty) => self.apply_struct(ty, substitutions),
             Trait(ty) => self.apply_trait(ty, type_id, substitutions),
             Tuple(ty) => self.apply_tuple(ty, substitutions),
@@ -61,7 +59,10 @@ impl TypeStore {
             .into_iter()
             .map(|p| *substitutions.get(&p).unwrap())
             .collect();
-        self.add(TypeRef { inner: ty.id, args })
+        self.add(TypeRef {
+            target: ty.id,
+            args,
+        })
     }
 
     fn apply_function(&mut self, ty: FunctionType, substitutions: &Substitutions) -> TypeId {
@@ -85,23 +86,13 @@ impl TypeStore {
             .expect("all type params should've been set")
     }
 
-    fn apply_listener(&mut self, ty: ListenerType, substitutions: &Substitutions) -> TypeId {
-        let inner = self.apply(ty.inner, substitutions);
-        self.add(ListenerType { inner })
-    }
-
     fn apply_ref(&mut self, ty: TypeRef, substitutions: &Substitutions) -> TypeId {
         let args = ty
             .args
             .into_iter()
             .map(|a| self.apply(a, substitutions))
             .collect::<Vec<_>>();
-        self.instantiate(ty.inner, &args)
-    }
-
-    fn apply_signal(&mut self, ty: SignalType, substitutions: &Substitutions) -> TypeId {
-        let inner = self.apply(ty.inner, substitutions);
-        self.add(SignalType { inner })
+        self.instantiate(ty.target, &args)
     }
 
     fn apply_struct(&mut self, ty: StructType, substitutions: &Substitutions) -> TypeId {
@@ -110,7 +101,10 @@ impl TypeStore {
             .into_iter()
             .map(|p| *substitutions.get(&p).unwrap())
             .collect();
-        self.add(TypeRef { inner: ty.id, args })
+        self.add(TypeRef {
+            target: ty.id,
+            args,
+        })
     }
 
     fn apply_trait(&mut self, ty: TraitType, id: TypeId, substitutions: &Substitutions) -> TypeId {
@@ -119,7 +113,7 @@ impl TypeStore {
             .into_iter()
             .map(|p| *substitutions.get(&p).unwrap())
             .collect();
-        self.add(TypeRef { inner: id, args })
+        self.add(TypeRef { target: id, args })
     }
 
     fn apply_tuple(&mut self, ty: TupleType, substitutions: &Substitutions) -> TypeId {

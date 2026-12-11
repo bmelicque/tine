@@ -57,7 +57,7 @@ impl Lowerer {
 
     pub fn get_substitutions(&self, concrete: TypeId) -> (TypeId, Substitutions) {
         let (host, generic_args) = match self.get_type(concrete) {
-            Type::Ref(r) => (r.inner, r.args),
+            Type::Ref(r) => (r.target, r.args),
             _ => (concrete, vec![]),
         };
         let host_ty = self.get_type(host);

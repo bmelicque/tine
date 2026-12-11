@@ -298,11 +298,14 @@ impl TypeChecker {
         self.types.get(id).clone()
     }
 
-    pub fn auto_deref(&self, id: types::TypeId) -> types::TypeId {
-        match self.resolve(id) {
-            types::Type::Signal(ty) => ty.inner,
-            types::Type::Listener(ty) => ty.inner,
-            _ => id,
+    pub fn deref_reactive(&self, id: types::TypeId) -> types::TypeId {
+        let types::Type::Ref(ty) = self.resolve(id) else {
+            return id;
+        };
+        if self.types.is_signal_or_listener_id(ty.target) {
+            ty.args[0]
+        } else {
+            id
         }
     }
 
@@ -426,7 +429,7 @@ impl TypeChecker {
             },
 
             (Trait(_), _) => self.check_implements_trait(got_id, expected_id, got_immutable),
-            (Ref(r), _) if matches!(self.types.get(r.inner), Trait(_)) => {
+            (Ref(r), _) if matches!(self.types.get(r.target), Trait(_)) => {
                 self.check_implements_trait(got_id, expected_id, got_immutable)
             }
             (Ref(e), Ref(a)) => {
@@ -436,7 +439,7 @@ impl TypeChecker {
                         .zip(&a.args)
                         .all(|(e, a)| self.can_be_coerced_into(*a, *e, got_immutable))
             }
-            (e, Ref(a)) if e.is_generic() => a.inner == expected_id,
+            (e, Ref(a)) if e.is_generic() => a.target == expected_id,
             (Float, Integer) => true,
 
             (Function(expected), Function(actual)) => {
@@ -578,7 +581,7 @@ impl TypeChecker {
     /// generic alias).
     pub fn resolve_type_symbol(&self, mut ty: types::TypeId) -> Option<TypeSymbolId> {
         while let types::Type::Ref(r) = self.resolve(ty) {
-            ty = r.inner
+            ty = r.target
         }
         self.symbols
             .find_id::<StructSymbolId, _>(|s| s.ty == ty)
@@ -621,6 +624,16 @@ impl TypeChecker {
                     !symbol.defined_at().is_within(expr.loc())
                 }),
         )
+    }
+
+    pub fn reactive_dependencies(&self, expr: &ir::Expression) -> Vec<ir::Identifier> {
+        self.dependencies(&expr)
+            .filter(|dep| {
+                self.types
+                    .is_signal_or_listener_id(self.symbol_type_id(dep.symbol))
+            })
+            .cloned()
+            .collect::<Vec<_>>()
     }
 
     pub(super) fn find_export(&self, module: ModuleId, name: &str) -> Option<SymbolId> {

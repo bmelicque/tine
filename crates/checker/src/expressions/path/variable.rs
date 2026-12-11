@@ -36,7 +36,7 @@ impl TypeChecker {
         host: ir::Expression,
         segment: ast::PathSegment,
     ) -> Option<ir::Expression> {
-        let ty: u32 = self.auto_deref(host.ty());
+        let ty: u32 = self.deref_reactive(host.ty());
         let ident = segment.ident;
         let member_name = ident.as_str();
 

@@ -2,18 +2,15 @@ use std::collections::HashMap;
 
 use crate::{
     display::display_type,
-    types::{
-        EnumType, FunctionType, Placeholder, StructType, TraitMethod, TraitType, Type, TypeId,
-        TypeParam, Variant,
-    },
+    types::{Placeholder, Type, TypeId, TypeParam},
 };
 
 #[derive(Debug, Default, Clone)]
 pub struct TypeStore {
-    arena: Vec<Type>,
+    pub(crate) arena: Vec<Type>,
     lookup: HashMap<Type, TypeId>,
     aliases: Vec<(TypeId, String)>,
-    well_known: HashMap<String, TypeId>,
+    pub(crate) well_known: HashMap<String, TypeId>,
 }
 
 impl TypeStore {
@@ -24,8 +21,6 @@ impl TypeStore {
     pub const INTEGER: TypeId = 4;
     pub const FLOAT: TypeId = 5;
     pub const ELEMENT: TypeId = 6;
-    pub const ARRAY_PARAM: TypeId = 7;
-    pub const ARRAY: TypeId = 8;
 
     pub fn new() -> Self {
         let mut store = Self::default();
@@ -35,142 +30,8 @@ impl TypeStore {
         store.add(Type::String);
         store.add(Type::Integer);
         store.add(Type::Float);
-        // TODO: should be a trait
-        let element = store.add(StructType {
-            id: TypeStore::ELEMENT,
-            // TODO: define fields & params
-            params: vec![],
-            fields: vec![],
-        });
-        store.add_alias(element, "Element".into());
-        store.add_array();
-        store.add_option();
-        store.add_result();
-        store.add_json();
-        store.add_eq();
-        store.add_hash();
-        store.add_map();
+        store.add_wellknown();
         store
-    }
-
-    pub fn well_known(&self, name: &str) -> TypeId {
-        *self.well_known.get(name).unwrap()
-    }
-
-    fn add_array(&mut self) {
-        let param = TypeParam {
-            name: "T".into(),
-            id: Self::ARRAY_PARAM,
-            constraints: None,
-        };
-        let param_id = self.add(param.clone());
-        debug_assert_eq!(param_id, Self::ARRAY_PARAM);
-        let array_id = self.add(StructType {
-            id: Self::ARRAY,
-            params: vec![param],
-            fields: vec![],
-        });
-        debug_assert_eq!(array_id, Self::ARRAY);
-    }
-
-    fn add_option(&mut self) {
-        let some_param = self.add_param("T".into(), None);
-        let some_id = self.add_unique(EnumType {
-            variants: vec![
-                Variant::new("Some".into(), some_param.id),
-                Variant::new("None".into(), TypeStore::UNIT),
-            ],
-            params: vec![some_param],
-            ..Default::default()
-        });
-        self.add_alias(some_id, "Option".into());
-        self.well_known.insert("Option".into(), some_id);
-    }
-
-    fn add_result(&mut self) {
-        let ok_param = self.add_param("T".into(), None);
-        let error_param = self.add_param("E".into(), None);
-        let result_id = self.add_unique(EnumType {
-            variants: vec![
-                Variant::new("Ok".into(), ok_param.id),
-                Variant::new("Error".into(), error_param.id),
-            ],
-            params: vec![ok_param, error_param],
-            ..Default::default()
-        });
-        self.add_alias(result_id, "Result".into());
-        self.well_known.insert("Result".into(), result_id);
-    }
-
-    fn add_json(&mut self) {
-        let id = self.add_unique(StructType::default());
-        self.add_alias(id, "Json".to_string());
-        self.well_known.insert("Json".into(), id);
-
-        let id = self.add_unique(StructType::default());
-        self.add_alias(id, "JsonObject".to_string());
-        self.well_known.insert("JsonObject".into(), id);
-    }
-
-    fn add_eq(&mut self) {
-        let self_param = self.add_param("S".into(), None);
-        let eq_param = self.add_param("T".into(), None);
-
-        let expected_method_type = self.arena.len() as TypeId;
-
-        let eq_method_type = self.add(FunctionType {
-            params: vec![eq_param.id],
-            type_params: vec![eq_param],
-            return_type: TypeStore::BOOLEAN,
-        });
-
-        let eq_trait_type = self.add(TraitType {
-            params: vec![],
-            methods: vec![TraitMethod {
-                self_type: Some(self_param.clone()),
-                name: "eq".into(),
-                def: expected_method_type,
-            }],
-        });
-
-        assert_eq!(expected_method_type, eq_method_type);
-
-        self.add_alias(eq_trait_type, "Eq".into());
-        self.well_known.insert("Eq".into(), eq_trait_type);
-    }
-
-    fn add_hash(&mut self) {
-        let method_type = self.add(FunctionType {
-            params: vec![],
-            type_params: vec![],
-            return_type: TypeStore::INTEGER,
-        });
-
-        let trait_type = self.add(TraitType {
-            params: vec![],
-            methods: vec![TraitMethod {
-                self_type: None,
-                name: "hash".into(),
-                def: method_type,
-            }],
-        });
-
-        self.add_alias(trait_type, "Hash".into());
-        self.well_known.insert("Hash".into(), trait_type);
-    }
-
-    fn add_map(&mut self) {
-        let eq_trait = self.well_known("Eq");
-        let hash_trait = self.well_known("Hash");
-        let key_param = self.add_param("K".into(), Some(vec![eq_trait, hash_trait]));
-        let value_param = self.add_param("V".into(), None);
-
-        let id = self.add_unique(StructType {
-            params: vec![key_param, value_param],
-            ..Default::default()
-        });
-        self.add_alias(id, "Map".to_string());
-        self.well_known.insert("Map".into(), id);
     }
 
     pub fn get_next_id(&self) -> TypeId {

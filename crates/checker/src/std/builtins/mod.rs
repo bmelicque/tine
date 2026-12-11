@@ -101,7 +101,7 @@ impl TypeChecker {
             .unwrap()
             .ty;
         self.intern(types::TypeRef {
-            inner: option,
+            target: option,
             args: vec![some],
         })
     }
@@ -163,7 +163,7 @@ impl TypeChecker {
     pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
         let result = self.types.well_known("Result");
         self.intern(types::TypeRef {
-            inner: result,
+            target: result,
             args: vec![ok, error],
         })
     }
@@ -204,7 +204,7 @@ impl TypeChecker {
             .unwrap()
             .ty;
         self.intern(types::TypeRef {
-            inner: map,
+            target: map,
             args: vec![key, value],
         })
     }

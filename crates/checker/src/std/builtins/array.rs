@@ -5,16 +5,18 @@ use crate::TypeChecker;
 
 impl TypeChecker {
     pub(super) fn array_builtin(&mut self) {
+        let ty = self.types.well_known("Array");
         let array_symbol = self.symbols.insert::<StructSymbolId>(StructSymbol {
             name: "Array".into(),
             public: true,
-            ty: TypeStore::ARRAY,
+            ty,
             ..Default::default()
         });
 
         self.add_method(array_symbol, "length", vec![], &[], TypeStore::INTEGER);
 
-        let return_type = self.option_type(TypeStore::ARRAY_PARAM);
+        let array_param = self.types.array_param();
+        let return_type = self.option_type(array_param);
         self.add_method(
             array_symbol,
             "get",
@@ -26,7 +28,7 @@ impl TypeChecker {
         self.add_mutating_method(
             array_symbol,
             "set",
-            vec![TypeStore::INTEGER, TypeStore::ARRAY_PARAM],
+            vec![TypeStore::INTEGER, array_param],
             &["index", "value"],
             TypeStore::BOOLEAN,
         );
@@ -34,7 +36,7 @@ impl TypeChecker {
         self.add_mutating_method(
             array_symbol,
             "push",
-            vec![TypeStore::ARRAY_PARAM],
+            vec![array_param],
             &["element"],
             TypeStore::UNIT,
         );
@@ -51,12 +53,13 @@ impl TypeChecker {
             ..Default::default()
         };
         type_param.id = self.intern_unique(type_param.clone());
+        let array_param = self.types.array_param();
         let cb_type = self.intern(FunctionType {
             type_params: vec![],
-            params: vec![TypeStore::ARRAY_PARAM],
+            params: vec![array_param],
             return_type: type_param.id,
         });
-        let return_type = self.intern(TypeRef::new(TypeStore::ARRAY, vec![type_param.id]));
+        let return_type = self.types.to_array(type_param.id);
         let fn_type = self.intern(FunctionType {
             type_params: vec![type_param],
             params: vec![cb_type],
@@ -76,12 +79,13 @@ impl TypeChecker {
     }
 
     fn array_filter(&mut self, array_symbol: StructSymbolId) {
+        let array_param = self.types.array_param();
         let predicate_type = self.intern(FunctionType {
             type_params: vec![],
-            params: vec![TypeStore::ARRAY_PARAM],
+            params: vec![array_param],
             return_type: TypeStore::BOOLEAN,
         });
-        let return_type = self.intern(TypeRef::new(TypeStore::ARRAY, vec![TypeStore::ARRAY_PARAM]));
+        let return_type = self.types.to_array(array_param);
         let fn_type = self.intern(FunctionType {
             type_params: vec![],
             params: vec![predicate_type],

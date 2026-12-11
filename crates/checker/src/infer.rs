@@ -25,9 +25,7 @@ impl TypeChecker {
             Placeholder(p) => self.placeholders.get(&p).copied(),
 
             Function(f) => self.infer_function_type(f),
-            Listener(l) => self.infer_listener_type(l),
             Ref(r) => self.infer_type_ref(r),
-            Signal(s) => self.infer_signal_type(s),
             Tuple(t) => self.infer_tuple_type(t),
             _ => Some(ty),
         }
@@ -46,11 +44,6 @@ impl TypeChecker {
         });
         Some(ty)
     }
-    fn infer_listener_type(&mut self, ty: types::ListenerType) -> Option<TypeId> {
-        let inner = self.infer(ty.inner)?;
-        let ty = self.intern(types::ListenerType { inner });
-        Some(ty)
-    }
     fn infer_type_ref(&mut self, ty: types::TypeRef) -> Option<TypeId> {
         let args = ty
             .args
@@ -58,14 +51,9 @@ impl TypeChecker {
             .map(|a| self.infer(a))
             .collect::<Option<Vec<_>>>()?;
         let ty = self.intern(types::TypeRef {
-            inner: ty.inner,
+            target: ty.target,
             args,
         });
-        Some(ty)
-    }
-    fn infer_signal_type(&mut self, ty: types::SignalType) -> Option<TypeId> {
-        let inner = self.infer(ty.inner)?;
-        let ty = self.intern(types::SignalType { inner });
         Some(ty)
     }
     fn infer_tuple_type(&mut self, ty: types::TupleType) -> Option<TypeId> {
@@ -96,9 +84,7 @@ impl TypeChecker {
             (Function(a), Function(b)) if a.params.len() == b.params.len() => {
                 self.unify_function_placeholders(a, b)
             }
-            (Listener(a), Listener(b)) => self.unify_placeholders(a.inner, b.inner),
-            (Ref(a), Ref(b)) if a.inner == b.inner => self.unify_ref_placeholders(a, b),
-            (Signal(a), Signal(b)) => self.unify_placeholders(a.inner, b.inner),
+            (Ref(a), Ref(b)) if a.target == b.target => self.unify_ref_placeholders(a, b),
             (Tuple(a), Tuple(b)) => self.unify_tuple_placeholders(a, b),
             (Trait(_), _) => self.unify_trait_with_type(a, b),
             (_, Trait(_)) => self.unify_trait_with_type(b, a),
@@ -109,7 +95,7 @@ impl TypeChecker {
     fn forward_type_ref(&self, type_: types::Type) -> types::Type {
         use types::*;
         match type_ {
-            Type::Ref(TypeRef { inner, args }) if args.is_empty() => self.resolve(inner),
+            Type::Ref(TypeRef { target: inner, args }) if args.is_empty() => self.resolve(inner),
             t => t,
         }
     }

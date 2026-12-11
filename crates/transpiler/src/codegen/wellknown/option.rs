@@ -174,12 +174,12 @@ fn can_option_be_optimized(gen: &mut CodeGenerator, type_: types::TypeId) -> boo
     use types::Type::*;
     let option_type = gen.types.well_known("Option");
     let some_type = match gen.resolve(type_) {
-        Ref(r) if r.inner == option_type => r.args[0],
+        Ref(r) if r.target == option_type => r.args[0],
         // This catches generic options and traits
         _ => return false,
     };
     match gen.resolve(some_type) {
-        Ref(r) if r.inner == option_type => false,
+        Ref(r) if r.target == option_type => false,
         Enum(e) if e.id == option_type => false,
         _ => true,
     }

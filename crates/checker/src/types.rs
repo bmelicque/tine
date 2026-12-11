@@ -23,10 +23,7 @@ impl TypeChecker {
         let element = node
             .element
             .map_or(TypeStore::UNKNOWN, |e| self.visit_type(*e));
-        self.intern(types::TypeRef {
-            inner: TypeStore::ARRAY,
-            args: vec![element],
-        })
+        self.types.to_array(element)
     }
 
     pub(super) fn visit_function_type(&mut self, node: ast::FunctionType) -> types::TypeId {
@@ -52,7 +49,7 @@ impl TypeChecker {
         let value = self.visit_type_option(node.value);
         let symbol = self.builtin_symbol("Map").unwrap();
         self.intern(types::TypeRef {
-            inner: symbol.ty(),
+            target: symbol.ty(),
             args: vec![key, value],
         })
     }
@@ -163,7 +160,7 @@ mod tests {
         assert_eq!(
             result,
             Type::Ref(types::TypeRef {
-                inner: TypeStore::ARRAY,
+                target: checker.types.well_known("Array"),
                 args: vec![TypeStore::INTEGER]
             })
         );
@@ -238,7 +235,7 @@ mod tests {
         assert_eq!(
             result,
             Type::Ref(types::TypeRef {
-                inner: symbol.ty(),
+                target: symbol.ty(),
                 args: vec![TypeStore::STRING, TypeStore::INTEGER,]
             })
         );

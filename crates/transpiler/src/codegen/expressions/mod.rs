@@ -318,7 +318,7 @@ impl CodeGenerator<'_, '_> {
                 expr: swc::Expr::This(swc::ThisExpr { span: DUMMY_SP }),
             };
         };
-        let is_reactive = self.resolve(node.ty()).is_reactive();
+        let is_reactive = self.types.is_reactive(node.ty());
         let result = self.handle_expression(*node);
         let expr = match is_reactive {
             true => call(

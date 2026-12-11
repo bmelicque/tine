@@ -179,19 +179,14 @@ impl TypeChecker {
 
     pub fn get_struct_symbol(&self, mut ty: types::TypeId) -> Option<&StructSymbol> {
         while let types::Type::Ref(r) = self.resolve(ty) {
-            ty = r.inner
+            ty = r.target
         }
         self.symbols.find::<StructSymbolId, _>(|s| s.ty == ty)
     }
 
     fn get_object_ty(&self, object: &Option<ir::Expression>) -> Option<types::TypeId> {
-        use types::Type::*;
         match object {
-            Some(o) => match self.resolve(o.ty()) {
-                Signal(t) => Some(t.inner),
-                Listener(t) => Some(t.inner),
-                _ => Some(o.ty()),
-            },
+            Some(o) => Some(self.deref_reactive(o.ty())),
             None => self.this_type(),
         }
     }

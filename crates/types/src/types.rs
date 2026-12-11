@@ -12,10 +12,8 @@ pub enum Type {
     Integer,
     Param(TypeParam), // Represents a generic type parameter
     Placeholder(Placeholder),
-    Listener(ListenerType),
     Ref(TypeRef),
     SelfType, // Represents the current type in a method context
-    Signal(SignalType),
     String,
     Struct(StructType),
     Trait(TraitType),
@@ -59,12 +57,6 @@ impl Type {
             _ => None,
         }
     }
-    pub fn as_array(&self) -> Option<&TypeRef> {
-        match self {
-            Self::Ref(t) if t.inner == TypeStore::ARRAY => Some(t),
-            _ => None,
-        }
-    }
 
     pub fn as_tuple(&self) -> Option<&TupleType> {
         match self {
@@ -84,22 +76,6 @@ impl Type {
         match self {
             Self::Placeholder(t) => Some(t),
             _ => None,
-        }
-    }
-
-    /// Get a reactive's inner value
-    pub fn unwrapped(&self) -> Option<TypeId> {
-        match self {
-            Self::Listener(l) => Some(l.inner),
-            Self::Signal(s) => Some(s.inner),
-            _ => None,
-        }
-    }
-
-    pub fn is_reactive(&self) -> bool {
-        match self {
-            Self::Listener(_) | Self::Signal(_) => true,
-            _ => false,
         }
     }
 
@@ -231,39 +207,17 @@ impl Into<Type> for GenericDef {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TypeRef {
-    pub inner: TypeId,
+    pub target: TypeId,
     pub args: Vec<TypeId>,
 }
 impl TypeRef {
-    pub fn new(inner: TypeId, args: Vec<TypeId>) -> Self {
-        Self { inner, args }
+    pub fn new(target: TypeId, args: Vec<TypeId>) -> Self {
+        Self { target, args }
     }
 }
 impl Into<Type> for TypeRef {
     fn into(self) -> Type {
         Type::Ref(self)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SignalType {
-    pub inner: TypeId,
-}
-
-impl Into<Type> for SignalType {
-    fn into(self) -> Type {
-        Type::Signal(self)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ListenerType {
-    pub inner: TypeId,
-}
-
-impl Into<Type> for ListenerType {
-    fn into(self) -> Type {
-        Type::Listener(self)
     }
 }
 

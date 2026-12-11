@@ -1,5 +1,5 @@
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types::TypeRef};
+use tine_types::store::TypeStore;
 
 use crate::TypeChecker;
 
@@ -34,7 +34,7 @@ impl TypeChecker {
         let str_option = self.option_type(TypeStore::STRING);
         self.add_method(json_symbol, "asStr", vec![], &[], str_option);
 
-        let json_array = self.intern(TypeRef::new(TypeStore::ARRAY, vec![ty]));
+        let json_array = self.types.to_array(ty);
         let array_option = self.option_type(json_array);
         self.add_method(json_symbol, "asArray", vec![], &[], array_option);
 

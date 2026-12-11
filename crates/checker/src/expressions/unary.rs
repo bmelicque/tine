@@ -42,9 +42,12 @@ impl TypeChecker {
         ty: types::TypeId,
     ) -> Result<Option<types::TypeId>, DiagnosticKind> {
         use types::Type::*;
+        let reactive_ids = [
+            self.types.well_known("Signal"),
+            self.types.well_known("Listener"),
+        ];
         match self.resolve(ty) {
-            Listener(l) => Ok(Some(l.inner)),
-            Signal(s) => Ok(Some(s.inner)),
+            Ref(r) if reactive_ids.contains(&r.target) => Ok(Some(r.args[0])),
             Unknown => Ok(None),
             _ => {
                 let type_name = self.types.display(ty);

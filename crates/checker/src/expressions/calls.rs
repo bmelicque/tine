@@ -186,11 +186,7 @@ impl TypeChecker {
         let arg = node.args.into_iter().next().unwrap();
         let arg = self.visit_expression(arg)?;
 
-        let deps = self
-            .dependencies(&arg)
-            .filter(|dep| self.symbol_type(dep.symbol).is_reactive())
-            .cloned()
-            .collect::<Vec<_>>();
+        let deps = self.reactive_dependencies(&arg);
         if deps.len() == 0 {
             self.error(DiagnosticKind::NonReactiveExpression, node.loc);
         }
@@ -212,9 +208,7 @@ impl TypeChecker {
             elements: deps.into_iter().map(Into::into).collect(),
         });
 
-        let return_type = self.intern(types::Type::Listener(types::ListenerType {
-            inner: arg.ty(),
-        }));
+        let return_type = self.types.to_listener(arg.ty());
 
         let arg = ir::FunctionExpression {
             ty: self.intern(types::FunctionType {

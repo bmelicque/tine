@@ -80,12 +80,6 @@ impl Substitutions {
                 }
                 self.unify(tc, e.return_type, a.return_type, loc);
             }
-            (Listener(e), Listener(a)) => {
-                self.unify(tc, e.inner, a.inner, loc);
-            }
-            (Signal(e), Signal(a)) => {
-                self.unify(tc, e.inner, a.inner, loc);
-            }
             (Tuple(e), Tuple(a)) => {
                 if e.elements.len() != a.elements.len() {
                     self.mismatched_pairs.push((generic, concrete));
@@ -135,7 +129,7 @@ impl Substitutions {
             return;
         };
 
-        if concrete.inner != generic.inner {
+        if concrete.target != generic.target {
             // getting here when comparing different traits, or a trait with a
             // concrete type
             return;
@@ -184,7 +178,7 @@ impl Substitutions {
                 if args.is_empty() {
                     e.id
                 } else {
-                    store.add(TypeRef { inner: e.id, args })
+                    store.add(TypeRef { target: e.id, args })
                 }
             }
             Float => to,
@@ -196,13 +190,9 @@ impl Substitutions {
             }
             Generic(g) => {
                 let args = self.resolve_params(&g.params);
-                store.add(TypeRef { inner: to, args })
+                store.add(TypeRef { target: to, args })
             }
             Integer => to,
-            Listener(mut l) => {
-                l.inner = self.apply(store, l.inner);
-                store.add(l)
-            }
             Param(p) => *self.table.get(&p).unwrap_or(&to),
             Placeholder(_) => to,
             Ref(mut r) => {
@@ -210,17 +200,13 @@ impl Substitutions {
                 store.add(r)
             }
             SelfType => to,
-            Signal(mut s) => {
-                s.inner = self.apply(store, s.inner);
-                store.add(s)
-            }
             String => to,
             Struct(s) => {
                 let args = self.resolve_params(&s.params);
                 if args.is_empty() {
                     s.id
                 } else {
-                    store.add(TypeRef { inner: s.id, args })
+                    store.add(TypeRef { target: s.id, args })
                 }
             }
             Trait(t) => {
@@ -228,7 +214,7 @@ impl Substitutions {
                 if args.is_empty() {
                     to
                 } else {
-                    store.add(TypeRef { inner: to, args })
+                    store.add(TypeRef { target: to, args })
                 }
             }
             Tuple(mut t) => {
