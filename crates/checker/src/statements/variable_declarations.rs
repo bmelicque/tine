@@ -1,5 +1,5 @@
 use tine_ast as ast;
-use tine_common::locations::Locatable;
+use tine_common::{diagnostics::DiagnosticKind::CannotInferType, locations::Locatable};
 use tine_ir::{self as ir, Typed};
 use tine_types::types;
 
@@ -28,10 +28,13 @@ impl TypeChecker {
 
     fn visit_type_hint(&mut self, annotation: Option<ast::Type>) -> Option<types::TypeId> {
         let annotation = annotation?;
+        let loc = annotation.loc();
         let hint = self.visit_type(annotation);
-        let hint = self.instantiate(hint, vec![]);
-        let hint = self.infer(hint);
-        hint
+        let Ok(hint) = self.types.infer(hint) else {
+            self.error(CannotInferType, loc);
+            return None;
+        };
+        Some(hint)
     }
 
     fn visit_init_value(
@@ -43,22 +46,11 @@ impl TypeChecker {
         let loc = value.loc();
         let mut subs = Substitutions::new();
         let value = match hint {
-            Some(ty) => {
-                let ty = self.instantiate_type_hint(ty);
-                self.check_expression_against(value, ty, &mut subs)?
-            }
+            Some(ty) => self.check_expression_against(value, ty, &mut subs)?,
             None => self.visit_expression(value)?,
         };
         self.errors(subs.produce_diagnostics(&self.types), loc);
         Some(value)
-    }
-
-    fn instantiate_type_hint(&mut self, ty: types::TypeId) -> types::TypeId {
-        let (ty, args) = match self.resolve(ty) {
-            types::Type::Ref(r) => (r.target, r.args),
-            _ => (ty, vec![]),
-        };
-        self.instantiate(ty, args)
     }
 }
 

@@ -135,11 +135,11 @@ impl Substitutions {
             return;
         }
 
-        if concrete.args.len() != generic.args.len() {
+        if concrete.own_args.len() != generic.own_args.len() {
             self.push_mismatched(generic_id, concrete_id);
             return;
         }
-        for (a, b) in generic.args.into_iter().zip(concrete.args) {
+        for (a, b) in generic.own_args.into_iter().zip(concrete.own_args) {
             self.unify(tc, a, b, loc);
         }
     }
@@ -158,7 +158,7 @@ impl Substitutions {
         }
         let generic = tc.resolve(generic_id);
         let params = generic.as_params().unwrap_or(&[]);
-        let args = concrete.args;
+        let args = concrete.own_args;
         if params.len() != args.len() {
             self.push_mismatched(generic_id, concrete_id);
             return;
@@ -178,7 +178,7 @@ impl Substitutions {
                 if args.is_empty() {
                     e.id
                 } else {
-                    store.add(TypeRef { target: e.id, args })
+                    store.add(TypeRef::new(e.id, args))
                 }
             }
             Float => to,
@@ -190,13 +190,17 @@ impl Substitutions {
             }
             Generic(g) => {
                 let args = self.resolve_params(&g.params);
-                store.add(TypeRef { target: to, args })
+                store.add(TypeRef::new(to, args))
             }
             Integer => to,
             Param(p) => *self.table.get(&p).unwrap_or(&to),
             Placeholder(_) => to,
             Ref(mut r) => {
-                r.args = r.args.into_iter().map(|a| self.apply(store, a)).collect();
+                r.own_args = r
+                    .own_args
+                    .into_iter()
+                    .map(|a| self.apply(store, a))
+                    .collect();
                 store.add(r)
             }
             SelfType => to,
@@ -206,7 +210,7 @@ impl Substitutions {
                 if args.is_empty() {
                     s.id
                 } else {
-                    store.add(TypeRef { target: s.id, args })
+                    store.add(TypeRef::new(s.id, args))
                 }
             }
             Trait(t) => {
@@ -214,7 +218,7 @@ impl Substitutions {
                 if args.is_empty() {
                     to
                 } else {
-                    store.add(TypeRef { target: to, args })
+                    store.add(TypeRef::new(to, args))
                 }
             }
             Tuple(mut t) => {

@@ -69,7 +69,7 @@ fn can_map_be_optimized(gen: &mut CodeGenerator, type_: types::TypeId) -> bool {
         return false;
     };
     assert_eq!(type_.target, gen.types.well_known("Map"));
-    let key_type = type_.args[0];
+    let key_type = type_.own_args[0];
     match key_type {
         TypeStore::BOOLEAN | TypeStore::FLOAT | TypeStore::INTEGER | TypeStore::STRING => true,
         _ => false,

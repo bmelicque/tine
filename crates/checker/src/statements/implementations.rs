@@ -166,7 +166,7 @@ impl TypeChecker {
         let owner_type = self.symbol_type(host);
         let type_params = owner_type.as_params().unwrap_or(&[]);
         let type_args = match self.resolve(actual_type) {
-            types::Type::Ref(r) => r.args,
+            types::Type::Ref(r) => r.own_args,
             _ => vec![],
         };
         Substitutions::with_initial(type_params, &type_args)

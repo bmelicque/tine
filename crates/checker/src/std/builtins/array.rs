@@ -16,7 +16,7 @@ impl TypeChecker {
         self.add_method(array_symbol, "length", vec![], &[], TypeStore::INTEGER);
 
         let array_param = self.types.array_param();
-        let return_type = self.option_type(array_param);
+        let return_type = self.types.to_option(array_param);
         self.add_method(
             array_symbol,
             "get",

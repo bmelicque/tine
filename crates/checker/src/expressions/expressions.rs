@@ -49,7 +49,7 @@ impl TypeChecker {
 
         let element_type = match elements.first() {
             Some(e) => e.ty(),
-            None => self.new_type_placeholder().id,
+            None => self.types.add_new_placeholder(None),
         };
 
         for element in &elements {
@@ -195,10 +195,10 @@ mod tests {
         let result = checker.resolve(result.ty);
         assert_eq!(
             result,
-            Type::Ref(TypeRef {
-                target: checker.types.well_known("Array"),
-                args: vec![TypeStore::INTEGER],
-            })
+            Type::Ref(TypeRef::new(
+                checker.types.well_known("Array"),
+                vec![TypeStore::INTEGER],
+            ))
         );
         assert!(checker.diagnostics.is_empty());
     }
@@ -224,10 +224,10 @@ mod tests {
         let result = checker.resolve(result.ty);
         assert_eq!(
             result,
-            Type::Ref(TypeRef {
-                target: checker.types.well_known("Array"),
-                args: vec![TypeStore::INTEGER],
-            })
+            Type::Ref(TypeRef::new(
+                checker.types.well_known("Array"),
+                vec![TypeStore::INTEGER],
+            ))
         );
         assert_eq!(checker.diagnostics.len(), 1);
     }

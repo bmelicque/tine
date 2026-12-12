@@ -47,7 +47,7 @@ impl TypeChecker {
             self.types.well_known("Listener"),
         ];
         match self.resolve(ty) {
-            Ref(r) if reactive_ids.contains(&r.target) => Ok(Some(r.args[0])),
+            Ref(r) if reactive_ids.contains(&r.target) => Ok(Some(r.own_args[0])),
             Unknown => Ok(None),
             _ => {
                 let type_name = self.types.display(ty);

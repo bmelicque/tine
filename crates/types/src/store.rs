@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::{
     display::display_type,
@@ -8,9 +8,12 @@ use crate::{
 #[derive(Debug, Default, Clone)]
 pub struct TypeStore {
     pub(crate) arena: Vec<Type>,
-    lookup: HashMap<Type, TypeId>,
-    aliases: Vec<(TypeId, String)>,
+    pub(crate) lookup: HashMap<Type, TypeId>,
+    pub(crate) aliases: Vec<(TypeId, String)>,
     pub(crate) well_known: HashMap<String, TypeId>,
+
+    pub(crate) resolved_placeholders: HashMap<Placeholder, TypeId>,
+    pub(crate) placeholder_constraints: HashMap<Placeholder, HashSet<TypeId>>,
 }
 
 impl TypeStore {
@@ -85,8 +88,21 @@ impl TypeStore {
             constraints,
         }
     }
-    pub fn add_new_placeholder(&mut self) -> TypeId {
-        self.add_unique(Type::Placeholder(Placeholder::default()))
+    pub fn add_new_placeholder(&mut self, constraints: Option<Vec<TypeId>>) -> TypeId {
+        let id = self.add_unique(Type::Placeholder(Placeholder::default()));
+        if let Some(constraints) = constraints {
+            self.add_placeholder_constraints(Placeholder { id }, constraints);
+        }
+        id
+    }
+
+    pub fn add_placeholder_constraints(
+        &mut self,
+        placeholder: Placeholder,
+        constraints: Vec<TypeId>,
+    ) {
+        let entry = self.placeholder_constraints.entry(placeholder).or_default();
+        entry.extend(constraints);
     }
     pub fn add_alias(&mut self, ty: TypeId, name: String) {
         self.aliases.push((ty, name));

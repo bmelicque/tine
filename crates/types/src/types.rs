@@ -208,11 +208,17 @@ impl Into<Type> for GenericDef {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TypeRef {
     pub target: TypeId,
-    pub args: Vec<TypeId>,
+    pub own_args: Vec<TypeId>,
+    // (param, arg) pairs
+    pub host_args: Vec<(TypeId, TypeId)>,
 }
 impl TypeRef {
-    pub fn new(target: TypeId, args: Vec<TypeId>) -> Self {
-        Self { target, args }
+    pub fn new(target: TypeId, own_args: Vec<TypeId>) -> Self {
+        Self {
+            target,
+            own_args,
+            host_args: vec![],
+        }
     }
 }
 impl Into<Type> for TypeRef {
@@ -263,9 +269,13 @@ impl Into<Type> for TraitType {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TraitMethod {
-    pub self_type: Option<TypeParam>,
     pub name: String,
     pub def: TypeId,
+}
+impl TraitMethod {
+    pub fn new(name: String, def: TypeId) -> Self {
+        Self { name, def }
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]

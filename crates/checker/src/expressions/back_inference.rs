@@ -44,7 +44,7 @@ impl TypeChecker {
     }
 
     fn infer_back_array_expression(&mut self, expr: &mut ir::ArrayExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for element in &mut expr.elements {
             self.infer_back_expression(element);
         }
@@ -56,14 +56,14 @@ impl TypeChecker {
     }
 
     fn infer_back_block_expression(&mut self, expr: &mut ir::Block) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for statement in &mut expr.statements {
             self.infer_back_statement(statement)
         }
     }
 
     fn infer_back_call_expression(&mut self, expr: &mut ir::CallExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.callee);
         for arg in &mut expr.args {
             self.infer_back_expression(arg);
@@ -71,7 +71,7 @@ impl TypeChecker {
     }
 
     fn infer_back_element_expression(&mut self, expr: &mut ir::ElementExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for attribute in &mut expr.attributes {
             self.infer_back_expression(&mut attribute.value);
         }
@@ -81,29 +81,29 @@ impl TypeChecker {
     }
 
     fn infer_back_for_expression(&mut self, expr: &mut ir::ForExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression_option(expr.condition.as_deref_mut());
         self.infer_back_block_expression(&mut expr.body);
     }
 
     fn infer_back_for_in_expression(&mut self, expr: &mut ir::ForInExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.iterable);
         self.infer_back_block_expression(&mut expr.body);
     }
 
     fn infer_back_function_expression(&mut self, expr: &mut ir::FunctionExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         // TODO: update all symbol types
         self.infer_back_block_expression(&mut expr.body);
     }
 
     fn infer_back_identifier(&mut self, expr: &mut ir::Identifier) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
     }
 
     fn infer_back_if_expression(&mut self, expr: &mut ir::IfExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.condition);
         self.infer_back_block_expression(&mut expr.consequent);
         if let Some(expr) = &mut expr.alternate {
@@ -112,26 +112,26 @@ impl TypeChecker {
     }
 
     fn infer_back_index_expression(&mut self, expr: &mut ir::IndexExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression_option(expr.object.as_deref_mut());
     }
 
     fn infer_back_intrinsic_call(&mut self, expr: &mut ir::IntrinsicCall) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for arg in &mut expr.args {
             self.infer_back_expression(arg);
         }
     }
 
     fn infer_back_intrinsic_construct(&mut self, expr: &mut ir::IntrinsicConstruct) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for field in &mut expr.fields {
             self.infer_back_expression(&mut field.value);
         }
     }
 
     fn infer_back_match_expression(&mut self, expr: &mut ir::MatchExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.scrutinee);
         for arm in &mut expr.arms {
             self.infer_back_pattern(&mut arm.0);
@@ -140,12 +140,12 @@ impl TypeChecker {
     }
 
     fn infer_back_member_expression(&mut self, expr: &mut ir::MemberExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression_option(expr.object.as_deref_mut());
     }
 
     fn infer_back_method_expression(&mut self, expr: &mut ir::MethodExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression_option(expr.host.as_deref_mut());
         for arg in &mut expr.args {
             self.infer_back_expression(arg);
@@ -153,21 +153,21 @@ impl TypeChecker {
     }
 
     fn infer_back_struct_expression(&mut self, expr: &mut ir::StructExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for field in &mut expr.fields {
             self.infer_back_expression(&mut field.value);
         }
     }
 
     fn infer_back_tuple_expression(&mut self, expr: &mut ir::TupleExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         for element in &mut expr.elements {
             self.infer_back_expression(element);
         }
     }
 
     fn infer_back_unary_expression(&mut self, expr: &mut ir::UnaryExpression) {
-        expr.ty = self.infer(expr.ty).expect(ERROR);
+        expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression(&mut expr.operand);
     }
 
@@ -216,21 +216,21 @@ impl TypeChecker {
     }
 
     fn infer_back_call_pattern(&mut self, pat: &mut ir::CallPattern) {
-        pat.ty = self.infer(pat.ty).expect(ERROR);
+        pat.ty = self.types.infer(pat.ty).expect(ERROR);
         for arg in &mut pat.arguments {
             self.infer_back_pattern(arg);
         }
     }
 
     fn infer_back_struct_pattern(&mut self, pat: &mut ir::StructPattern) {
-        pat.ty = self.infer(pat.ty).expect(ERROR);
+        pat.ty = self.types.infer(pat.ty).expect(ERROR);
         for field in &mut pat.fields {
             self.infer_back_pattern(&mut field.pattern);
         }
     }
 
     fn infer_back_tuple_pattern(&mut self, pat: &mut ir::TuplePattern) {
-        pat.ty = self.infer(pat.ty).expect(ERROR);
+        pat.ty = self.types.infer(pat.ty).expect(ERROR);
         for element in &mut pat.elements {
             self.infer_back_pattern(element);
         }

@@ -17,7 +17,7 @@ impl TypeChecker {
             };
             (Some(alternate), ty?)
         } else {
-            (None, self.option_type(ty?))
+            (None, self.types.to_option(ty?))
         };
 
         let Some(condition) = condition else {
@@ -153,7 +153,7 @@ mod tests {
         };
         let (ty, mut checker) = visit_if_expression(node);
         assert_eq!(checker.diagnostics.len(), 0);
-        assert_eq!(ty, checker.option_type(TypeStore::INTEGER));
+        assert_eq!(ty, checker.types.to_option(TypeStore::INTEGER));
     }
 
     #[test]

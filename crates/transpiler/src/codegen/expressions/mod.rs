@@ -392,7 +392,7 @@ impl CodeGenerator<'_, '_> {
 
     fn make_constructor(&self, expr_ty: types::TypeId, constructor: TypeSymbolId) -> swc::Expr {
         let type_args = match self.types.get(expr_ty) {
-            types::Type::Ref(r) => &r.args,
+            types::Type::Ref(r) => &r.own_args,
             _ => &vec![],
         };
         let constructor_type = self.symbol_type_id(constructor);

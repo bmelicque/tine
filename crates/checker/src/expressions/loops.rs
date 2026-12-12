@@ -84,7 +84,7 @@ impl TypeChecker {
             return (None, TypeStore::UNKNOWN);
         };
         let ty = match self.resolve(iterable.ty()) {
-            types::Type::Ref(r) if self.types.is_array_id(r.target) => r.args[0],
+            types::Type::Ref(r) if self.types.is_array_id(r.target) => r.own_args[0],
             _ => {
                 let error = DiagnosticKind::NotIterable {
                     type_name: self.types.display(iterable.ty()),
@@ -113,7 +113,7 @@ impl TypeChecker {
             self.check_assigned_type(ty, curr, got_immutable, stmt.loc);
         }
 
-        self.option_type(ty)
+        self.types.to_option(ty)
     }
 
     fn break_type(&mut self, stmt: &ir::BreakStatement) -> types::TypeId {

@@ -1,130 +1,55 @@
-use std::collections::HashMap;
-
 use crate::{store::TypeStore, types::*};
 
-type Substitutions = HashMap<TypeParam, TypeId>;
-
 impl TypeStore {
-    /// Cut off excess arguments or add type placeholder so that args list
-    /// matches the generic's params length.
-    pub fn complete_type_args(&mut self, generic: TypeId, mut args: Vec<TypeId>) -> Vec<TypeId> {
-        let def = self.get(generic);
-        let params = def.as_params().unwrap_or(&[]);
-        if args.len() >= params.len() {
-            args.truncate(params.len());
-            return args;
-        }
-
-        args.resize_with(params.len(), || self.add_new_placeholder());
-        args
-    }
-
     /// Instantiates a given generic type with the given type arguments.
-    ///
-    /// The caller should provide the correct amount of arguments, as any
-    /// discrepancy will create a panic.
-    pub fn instantiate(&mut self, generic: TypeId, args: &[TypeId]) -> TypeId {
+    pub fn instantiate(&mut self, generic: TypeId, expressed_args: &[TypeId]) -> TypeId {
         let def = self.get(generic);
-        let params = def.as_params().unwrap_or(&[]);
-        debug_assert_eq!(args.len(), params.len(), "expected as many args as params");
-        let substitutions = params
+        let params = def.as_params().unwrap_or(&[]).to_vec();
+        let args = params
             .into_iter()
-            .zip(args)
-            .map(|(param, &arg)| (param.clone(), arg))
-            .collect::<Substitutions>();
-        self.apply(generic, &substitutions)
+            .enumerate()
+            .map(|(i, p)| self.arg_or_placeholder(expressed_args, i, p))
+            .collect::<Vec<_>>();
+        self.add(TypeRef::new(generic, args))
     }
 
-    fn apply(&mut self, type_id: TypeId, substitutions: &Substitutions) -> TypeId {
-        use crate::types::Type::*;
-        let ty = self.get(type_id).clone();
-        match ty {
-            Boolean | Float | Placeholder(_) | Integer | SelfType | String | Unit | Unknown => {
-                type_id
-            }
-            Enum(ty) => self.apply_enum(ty, substitutions),
-            Function(ty) => self.apply_function(ty, substitutions),
-            Generic(ty) => self.apply(ty.def, substitutions),
-            Param(ty) => self.apply_param(ty, substitutions),
-            Ref(ty) => self.apply_ref(ty, substitutions),
-            Struct(ty) => self.apply_struct(ty, substitutions),
-            Trait(ty) => self.apply_trait(ty, type_id, substitutions),
-            Tuple(ty) => self.apply_tuple(ty, substitutions),
+    fn arg_or_placeholder(
+        &mut self,
+        expressed_args: &[TypeId],
+        index: usize,
+        param: TypeParam,
+    ) -> TypeId {
+        *expressed_args
+            .get(index)
+            .unwrap_or(&self.add_new_placeholder(param.constraints))
+    }
+
+    pub fn add_host_args(&mut self, type_: TypeId, args: &[(TypeId, TypeId)]) -> TypeId {
+        let host_args = args.to_vec();
+        match self.get(type_) {
+            Type::Ref(r) => self.add(TypeRef {
+                target: r.target,
+                own_args: r.own_args.clone(),
+                host_args,
+            }),
+            _ => self.add(TypeRef {
+                target: type_,
+                own_args: vec![],
+                host_args,
+            }),
         }
     }
 
-    fn apply_enum(&mut self, ty: EnumType, substitutions: &Substitutions) -> TypeId {
-        let args = ty
-            .params
-            .into_iter()
-            .map(|p| *substitutions.get(&p).unwrap())
-            .collect();
-        self.add(TypeRef {
-            target: ty.id,
-            args,
-        })
-    }
+    pub fn get_args(&self, type_: TypeId) -> Vec<(TypeParam, TypeId)> {
+        let Type::Ref(type_) = self.get(type_) else {
+            return vec![];
+        };
 
-    fn apply_function(&mut self, ty: FunctionType, substitutions: &Substitutions) -> TypeId {
-        let params = ty
-            .params
+        let params = self.get(type_.target).as_params().unwrap_or(&[]);
+        params
             .into_iter()
-            .map(|p| self.apply(p, substitutions))
-            .collect();
-        let return_type = self.apply(ty.return_type, substitutions);
-        self.add(FunctionType {
-            type_params: vec![],
-            params,
-            return_type,
-        })
-    }
-
-    fn apply_param(&mut self, ty: TypeParam, substitutions: &Substitutions) -> TypeId {
-        substitutions
-            .get(&ty)
-            .copied()
-            .expect("all type params should've been set")
-    }
-
-    fn apply_ref(&mut self, ty: TypeRef, substitutions: &Substitutions) -> TypeId {
-        let args = ty
-            .args
-            .into_iter()
-            .map(|a| self.apply(a, substitutions))
-            .collect::<Vec<_>>();
-        self.instantiate(ty.target, &args)
-    }
-
-    fn apply_struct(&mut self, ty: StructType, substitutions: &Substitutions) -> TypeId {
-        let args = ty
-            .params
-            .into_iter()
-            .map(|p| *substitutions.get(&p).unwrap())
-            .collect();
-        self.add(TypeRef {
-            target: ty.id,
-            args,
-        })
-    }
-
-    fn apply_trait(&mut self, ty: TraitType, id: TypeId, substitutions: &Substitutions) -> TypeId {
-        let args = ty
-            .params
-            .into_iter()
-            .map(|p| *substitutions.get(&p).unwrap())
-            .collect();
-        self.add(TypeRef { target: id, args })
-    }
-
-    fn apply_tuple(&mut self, ty: TupleType, substitutions: &Substitutions) -> TypeId {
-        let elements = ty
-            .elements
-            .into_iter()
-            .map(|e| self.apply(e, substitutions))
-            .collect();
-        self.add(TupleType {
-            params: vec![],
-            elements,
-        })
+            .zip(type_.own_args.iter())
+            .map(|(p, a)| (p.clone(), *a))
+            .collect()
     }
 }

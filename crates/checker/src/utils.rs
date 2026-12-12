@@ -129,4 +129,12 @@ impl Ast {
             body: Some(Box::new(body)),
         }
     }
+
+    pub fn type_ref(type_name: &str, args: Option<Vec<ast::Type>>) -> ast::NamedType {
+        ast::NamedType {
+            loc: Location::dummy(),
+            name: Ast::identifier(type_name),
+            args,
+        }
+    }
 }

@@ -164,7 +164,6 @@ pub struct TypeChecker {
     pub(crate) this: Vec<types::TypeId>,
     pub(crate) mutable_this: Option<bool>,
     pub(crate) placeholders: HashMap<types::Placeholder, types::TypeId>,
-    pub(crate) placeholder_traits: HashMap<types::Placeholder, Vec<types::TypeId>>,
     pub(crate) binding_expectation: Option<types::TypeId>,
 
     pub(super) loader: Box<dyn ModuleLoader>,
@@ -184,7 +183,6 @@ impl TypeChecker {
             this: vec![],
             mutable_this: None,
             placeholders: HashMap::new(),
-            placeholder_traits: HashMap::new(),
             binding_expectation: None,
 
             loader: Box::new(MockLoader),
@@ -303,7 +301,7 @@ impl TypeChecker {
             return id;
         };
         if self.types.is_signal_or_listener_id(ty.target) {
-            ty.args[0]
+            ty.own_args[0]
         } else {
             id
         }
@@ -433,10 +431,10 @@ impl TypeChecker {
                 self.check_implements_trait(got_id, expected_id, got_immutable)
             }
             (Ref(e), Ref(a)) => {
-                a.args.len() == e.args.len()
-                    && e.args
+                a.own_args.len() == e.own_args.len()
+                    && e.own_args
                         .iter()
-                        .zip(&a.args)
+                        .zip(&a.own_args)
                         .all(|(e, a)| self.can_be_coerced_into(*a, *e, got_immutable))
             }
             (e, Ref(a)) if e.is_generic() => a.target == expected_id,
@@ -494,7 +492,7 @@ impl TypeChecker {
     pub fn infer_symbol_type(&mut self, id: SymbolId) {
         let ty = self.symbol_type_id(id);
         let defined_at = self.symbols.get_symbol(id).defined_at();
-        let Some(inferred) = self.infer(ty) else {
+        let Ok(inferred) = self.types.infer(ty) else {
             self.error(DiagnosticKind::CannotInferType, defined_at);
             return;
         };
@@ -589,6 +587,11 @@ impl TypeChecker {
             .or_else(|| {
                 self.symbols
                     .find_id::<EnumSymbolId, _>(|s| s.ty == ty)
+                    .map(Into::into)
+            })
+            .or_else(|| {
+                self.symbols
+                    .find_id::<TraitSymbolId, _>(|s| s.ty == ty)
                     .map(Into::into)
             })
             .or_else(|| {

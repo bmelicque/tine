@@ -76,7 +76,7 @@ impl TypeChecker {
             .collect::<Vec<_>>();
         let args = self.check_arguments(args, &params, &mut sub, loc);
         let ty = sub.apply(&mut self.types, constructor);
-        let ty = self.infer(ty).unwrap_or(ty);
+        let ty = self.types.infer(ty).unwrap_or(ty);
         self.errors(sub.produce_diagnostics(&self.types), variant_loc);
 
         let variant = ir::Identifier {
@@ -121,8 +121,7 @@ impl TypeChecker {
             return Ok((callee, f));
         }
 
-        let callee_type = self.instantiate(callee.ty(), vec![]);
-        match self.resolve(callee_type) {
+        match self.resolve(callee.ty()) {
             types::Type::Function(t) => Ok((callee, t)),
             types::Type::Unknown => Err(anyhow!("")),
             _ => {

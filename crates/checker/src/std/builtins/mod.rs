@@ -94,17 +94,6 @@ impl TypeChecker {
         });
         self.add_method(enum_id, "map", vec![map_type], &["f"], map_type_param.id);
     }
-    pub fn option_type(&mut self, some: types::TypeId) -> types::TypeId {
-        let option = self
-            .symbols
-            .find::<EnumSymbolId, _>(|e| &e.name == "Option")
-            .unwrap()
-            .ty;
-        self.intern(types::TypeRef {
-            target: option,
-            args: vec![some],
-        })
-    }
 
     fn result_builtin(&mut self) {
         let ty = self.types.well_known("Result");
@@ -154,18 +143,15 @@ impl TypeChecker {
         enum_.variants = vec![ok, error];
 
         self.add_method(enum_id, "isOk", vec![], &[], TypeStore::BOOLEAN);
-        let ok_option = self.option_type(ok_type);
+        let ok_option = self.types.to_option(ok_type);
         self.add_method(enum_id, "asOk", vec![], &[], ok_option);
         self.add_method(enum_id, "isError", vec![], &[], TypeStore::BOOLEAN);
-        let error_option = self.option_type(error_type);
+        let error_option = self.types.to_option(error_type);
         self.add_method(enum_id, "asError", vec![], &[], error_option);
     }
     pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
         let result = self.types.well_known("Result");
-        self.intern(types::TypeRef {
-            target: result,
-            args: vec![ok, error],
-        })
+        self.intern(types::TypeRef::new(result, vec![ok, error]))
     }
 
     fn map_builtin(&mut self) {
@@ -184,7 +170,7 @@ impl TypeChecker {
 
         self.add_static_method(map_symbol, "new", vec![], &[], map_type_id);
 
-        let return_type = self.option_type(value_id);
+        let return_type = self.types.to_option(value_id);
         self.add_method(map_symbol, "get", vec![key_id], &["key"], return_type);
 
         self.add_method(
@@ -203,10 +189,7 @@ impl TypeChecker {
             .find::<StructSymbolId, _>(|e| &e.name == "Map")
             .unwrap()
             .ty;
-        self.intern(types::TypeRef {
-            target: map,
-            args: vec![key, value],
-        })
+        self.intern(types::TypeRef::new(map, vec![key, value]))
     }
 
     fn element_builtin(&mut self) {

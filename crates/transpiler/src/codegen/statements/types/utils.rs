@@ -50,7 +50,7 @@ impl CodeGenerator<'_, '_> {
                 internal_method_call("set", vec![target.into(), src.into()]).into(),
             ),
             Ref(t) if t.target == self.types.well_known("Array") => {
-                self.set_array_field(target, src, t.args[0]).into()
+                self.set_array_field(target, src, t.own_args[0]).into()
             }
             Tuple(t) => self.set_tuple_field(target, src, t).into(),
             ty if is_primitive(&ty) => assignment(target, src),

@@ -120,6 +120,10 @@ impl TypeStore {
         self.add_alias(result_id, "Result".into());
         self.well_known.insert("Result".into(), result_id);
     }
+    pub fn to_result(&mut self, ok: TypeId, error: TypeId) -> TypeId {
+        let map = self.well_known("Result");
+        self.add(TypeRef::new(map, vec![ok, error]))
+    }
 
     fn add_json(&mut self) {
         let id = self.add_unique(StructType::default());
@@ -132,7 +136,6 @@ impl TypeStore {
     }
 
     fn add_eq(&mut self) {
-        let self_param = self.add_param("S".into(), None);
         let eq_param = self.add_param("T".into(), None);
 
         let expected_method_type = self.arena.len() as TypeId;
@@ -146,7 +149,6 @@ impl TypeStore {
         let eq_trait_type = self.add(TraitType {
             params: vec![],
             methods: vec![TraitMethod {
-                self_type: Some(self_param.clone()),
                 name: "eq".into(),
                 def: expected_method_type,
             }],
@@ -167,11 +169,7 @@ impl TypeStore {
 
         let trait_type = self.add(TraitType {
             params: vec![],
-            methods: vec![TraitMethod {
-                self_type: None,
-                name: "hash".into(),
-                def: method_type,
-            }],
+            methods: vec![TraitMethod::new("hash".into(), method_type)],
         });
 
         self.add_alias(trait_type, "Hash".into());
@@ -190,6 +188,10 @@ impl TypeStore {
         });
         self.add_alias(id, "Map".to_string());
         self.well_known.insert("Map".into(), id);
+    }
+    pub fn to_map(&mut self, key_type: TypeId, value_type: TypeId) -> TypeId {
+        let map = self.well_known("Map");
+        self.add(TypeRef::new(map, vec![key_type, value_type]))
     }
 
     fn add_wellknown_struct(&mut self, name: &str) {

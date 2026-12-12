@@ -20,9 +20,7 @@ impl TypeChecker {
         if first.generic_args.is_some() {
             self.error(DiagnosticKind::UnexpectedTypeParams, first.loc);
         }
-        let mut id = self.visit_identifier(first.ident)?;
-        id.ty = self.instantiate(id.ty(), vec![]);
-        let mut expr = id.into();
+        let mut expr = self.visit_identifier(first.ident)?.into();
 
         while let Some(segment) = segments.pop_front() {
             expr = self.visit_variable_path_segment(expr, segment)?;

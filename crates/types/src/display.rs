@@ -66,17 +66,17 @@ fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {
 
 fn display_type_ref(store: &TypeStore, t: &TypeRef) -> String {
     if t.target == store.well_known("Array") {
-        assert_eq!(t.args.len(), 1);
-        return format!("{}[]", display_type(store, t.args[0]));
+        assert_eq!(t.own_args.len(), 1);
+        return format!("{}[]", display_type(store, t.own_args[0]));
     }
     if t.target == store.well_known("Result") {
-        assert_eq!(t.args.len(), 2);
-        let ok = display_type(store, t.args[0]);
-        let error = display_type(store, t.args[1]);
+        assert_eq!(t.own_args.len(), 2);
+        let ok = display_type(store, t.own_args[0]);
+        let error = display_type(store, t.own_args[1]);
         return format!("{error}!{ok}");
     }
 
-    let args = display_type_args(store, &t.args);
+    let args = display_type_args(store, &t.own_args);
     format!("{}{}", display_type(store, t.target), args)
 }
 fn display_type_args(store: &TypeStore, args: &[TypeId]) -> String {

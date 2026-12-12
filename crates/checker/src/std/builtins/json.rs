@@ -22,24 +22,24 @@ impl TypeChecker {
             parse_return,
         );
 
-        let bool_option = self.option_type(TypeStore::BOOLEAN);
+        let bool_option = self.types.to_option(TypeStore::BOOLEAN);
         self.add_method(json_symbol, "asBool", vec![], &[], bool_option);
 
-        let int_option = self.option_type(TypeStore::INTEGER);
+        let int_option = self.types.to_option(TypeStore::INTEGER);
         self.add_method(json_symbol, "asInt", vec![], &[], int_option);
 
-        let float_option = self.option_type(TypeStore::FLOAT);
+        let float_option = self.types.to_option(TypeStore::FLOAT);
         self.add_method(json_symbol, "asFloat", vec![], &[], float_option);
 
-        let str_option = self.option_type(TypeStore::STRING);
+        let str_option = self.types.to_option(TypeStore::STRING);
         self.add_method(json_symbol, "asStr", vec![], &[], str_option);
 
         let json_array = self.types.to_array(ty);
-        let array_option = self.option_type(json_array);
+        let array_option = self.types.to_option(json_array);
         self.add_method(json_symbol, "asArray", vec![], &[], array_option);
 
         let object_ty = self.types.well_known("JsonObject");
-        let object_option = self.option_type(object_ty);
+        let object_option = self.types.to_option(object_ty);
         self.add_method(json_symbol, "asObject", vec![], &[], object_option);
 
         let json_object_symbol = self.symbols.insert::<StructSymbolId>(StructSymbol {
@@ -48,7 +48,7 @@ impl TypeChecker {
             ty: object_ty,
             ..Default::default()
         });
-        let json_option = self.option_type(ty);
+        let json_option = self.types.to_option(ty);
         self.add_method(
             json_object_symbol,
             "get",
