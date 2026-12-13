@@ -82,6 +82,13 @@ impl Ast {
         ast::Identifier::new(name.to_string(), Location::dummy())
     }
 
+    pub fn path_expression(segments: Vec<ast::PathSegment>) -> ast::PathExpression {
+        ast::PathExpression {
+            loc: Location::dummy(),
+            segments,
+        }
+    }
+
     pub fn path_segment(name: &str, args: Option<Vec<ast::Type>>) -> ast::PathSegment {
         ast::PathSegment {
             loc: Location::dummy(),

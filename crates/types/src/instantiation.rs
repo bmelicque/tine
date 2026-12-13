@@ -5,6 +5,9 @@ impl TypeStore {
     pub fn instantiate(&mut self, generic: TypeId, expressed_args: &[TypeId]) -> TypeId {
         let def = self.get(generic);
         let params = def.as_params().unwrap_or(&[]).to_vec();
+        if params.is_empty() {
+            return generic;
+        };
         let args = params
             .into_iter()
             .enumerate()
@@ -26,6 +29,9 @@ impl TypeStore {
 
     pub fn add_host_args(&mut self, type_: TypeId, args: &[(TypeId, TypeId)]) -> TypeId {
         let host_args = args.to_vec();
+        if host_args.is_empty() {
+            return type_;
+        };
         match self.get(type_) {
             Type::Ref(r) => self.add(TypeRef {
                 target: r.target,
@@ -40,7 +46,7 @@ impl TypeStore {
         }
     }
 
-    pub fn get_args(&self, type_: TypeId) -> Vec<(TypeParam, TypeId)> {
+    pub fn get_args(&self, type_: TypeId) -> Vec<(TypeId, TypeId)> {
         let Type::Ref(type_) = self.get(type_) else {
             return vec![];
         };
@@ -48,8 +54,16 @@ impl TypeStore {
         let params = self.get(type_.target).as_params().unwrap_or(&[]);
         params
             .into_iter()
+            .map(|p| p.id)
             .zip(type_.own_args.iter())
             .map(|(p, a)| (p.clone(), *a))
             .collect()
+    }
+
+    /// Instantiate a member or method
+    pub fn instantiate_member(&mut self, type_: TypeId, host: TypeId) -> TypeId {
+        let host_args = self.get_args(host);
+        let ty = self.instantiate(type_, &[]);
+        self.add_host_args(ty, &host_args)
     }
 }

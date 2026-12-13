@@ -64,8 +64,8 @@ impl TypeChecker {
             self.error(DiagnosticKind::UnknownMember { member }, loc);
             return None;
         };
-        let (symbol, ty) = match result {
-            Ok((symbol, ty)) => (symbol, ty),
+        let symbol = match result {
+            Ok(symbol) => symbol,
             Err(kind) => {
                 self.error(kind, method_segment.loc);
                 return None;
@@ -79,6 +79,10 @@ impl TypeChecker {
             self.symbols.get_mut(symbol).access.read(loc);
             symbol
         };
+
+        let ty = self.symbol_type_id(symbol);
+        let ty = self.types.instantiate_member(ty, host_type);
+
         Some(ir::Expression::Identifier(ir::Identifier {
             ty,
             loc,

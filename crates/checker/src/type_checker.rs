@@ -260,6 +260,39 @@ impl TypeChecker {
         id
     }
 
+    pub(crate) fn insert_struct(
+        &mut self,
+        struct_: StructSymbol,
+        members: Vec<MemberSymbol>,
+        methods: Vec<MethodSymbol>,
+    ) {
+        let owner = self.insert::<StructSymbolId>(struct_);
+
+        let members = members
+            .into_iter()
+            .map(|member| {
+                self.insert::<MemberSymbolId>(MemberSymbol {
+                    owner: owner.into(),
+                    ..member
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let methods = methods
+            .into_iter()
+            .map(|method| {
+                self.insert::<MethodSymbolId>(MethodSymbol {
+                    owner: owner.into(),
+                    ..method
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let owner = self.symbols.get_mut(owner);
+        owner.members.extend(members);
+        owner.methods.extend(methods);
+    }
+
     pub fn intern(&mut self, ty: impl Into<types::Type>) -> types::TypeId {
         self.types.add(ty.into())
     }

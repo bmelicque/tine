@@ -16,22 +16,12 @@ impl TypeChecker {
             return self.check_param_implements_trait(p, expected_trait_id);
         }
 
-        let got_host_args = self
-            .types
-            .get_args(got_id)
-            .into_iter()
-            .map(|(p, a)| (p.id, a))
-            .collect();
+        let got_host_args = self.types.get_args(got_id).into_iter().collect();
         let Ok(got_methods) = self.get_method_symbols(got_id, got_immutable) else {
             return false;
         };
 
-        let expected_host_args = self
-            .types
-            .get_args(expected_trait_id)
-            .into_iter()
-            .map(|(p, a)| (p.id, a))
-            .collect();
+        let expected_host_args = self.types.get_args(expected_trait_id).into_iter().collect();
         let Ok(expected_methods) = self.get_method_symbols(expected_trait_id, got_immutable) else {
             return false;
         };
