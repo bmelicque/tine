@@ -362,7 +362,7 @@ fn visit_expr<'a>(
         }
         Method(m) => {
             let mutable = semantics.is_mutable_symbol(m.method.1.into());
-            for arg in &m.args {
+            for arg in m.args.iter().flatten() {
                 visit_expr(
                     arg,
                     ctx.enter_binding(Binding::Immutable(arg.loc())),

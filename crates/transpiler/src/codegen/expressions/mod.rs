@@ -284,8 +284,16 @@ impl CodeGenerator<'_, '_> {
             prop,
         };
 
+        if node.args.is_none() {
+            return ExpressionResult {
+                prelim_stmts: obj_result.prelim_stmts,
+                expr: enclosed_method(callee),
+            };
+        }
+
         let args_results = node
             .args
+            .unwrap()
             .into_iter()
             .map(|a| self.handle_expression(a))
             .collect::<Vec<_>>();
@@ -440,4 +448,29 @@ impl CodeGenerator<'_, '_> {
 
 fn tag(o: swc::Expr) -> swc::Expr {
     member(o, TAG_SYMBOL).into()
+}
+
+fn enclosed_method(expr: swc::MemberExpr) -> swc::Expr {
+    let arguments = swc::ExprOrSpread {
+        spread: Some(DUMMY_SP),
+        expr: Box::new(ident_from_str("arguments").into()),
+    };
+    let stmt = swc::Stmt::Expr(swc::ExprStmt {
+        span: DUMMY_SP,
+        expr: Box::new(swc::Expr::Call(swc::CallExpr {
+            callee: swc::Callee::Expr(Box::new(expr.into())),
+            args: vec![arguments],
+            ..Default::default()
+        })),
+    });
+    swc::Expr::Fn(swc::FnExpr {
+        ident: None,
+        function: Box::new(swc::Function {
+            body: Some(swc::BlockStmt {
+                stmts: vec![stmt],
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+    })
 }

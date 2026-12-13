@@ -134,7 +134,6 @@ pub enum DiagnosticKind {
     MixedConcreteAndGenericTypeArgs,
     MutatingMethodOnImmutable,
     NegativeTupleIndex,
-    NonCalledMethod,
     NonExhaustiveMatch {
         missing: Vec<String>,
     },
@@ -320,7 +319,6 @@ impl Display for DiagnosticKind {
             Self::MixedConcreteAndGenericTypeArgs => write!(f ,"mixed concrete type args with non-concrete types"),
             Self::MutatingMethodOnImmutable => write!(f, "invalid method call: this method is mutating but the object it was called from is immutable"),
             Self::NegativeTupleIndex => write!(f, "tuple index cannot be negative"),
-            Self::NonCalledMethod => write!(f, "method is not called"),
             Self::NonExhaustiveMatch { missing } => {
                 write!(f, "missing match arms {}", list(missing))
             }

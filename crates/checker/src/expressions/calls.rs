@@ -41,12 +41,9 @@ impl TypeChecker {
         self.errors(substitutions.produce_diagnostics(&self.types), node.loc);
 
         match callee {
-            ir::Expression::Method(mut m) => {
-                m.args = args;
+            ir::Expression::Method(mut m) if m.args.is_none() => {
+                m.args = Some(args);
                 m.ty = ty;
-                self.cancel_diag(|d| {
-                    d.loc == m.method.0 && d.kind == DiagnosticKind::NonCalledMethod
-                });
                 Some(m.into())
             }
             callee => Some(ir::Expression::Call(ir::CallExpression {

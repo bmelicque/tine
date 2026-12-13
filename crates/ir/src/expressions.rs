@@ -314,7 +314,8 @@ pub struct MethodExpression {
     pub host: Option<Box<Expression>>,
     pub method: (Location, MethodSymbolId),
     #[child]
-    pub args: Vec<Expression>,
+    /// Is None if the method is not called
+    pub args: Option<Vec<Expression>>,
 }
 
 #[tree_struct(ty = TypeStore::STRING)]

@@ -164,10 +164,10 @@ fn json_object_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> s
     ident_from_str("Json").into()
 }
 
-fn primitive_eq(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {
+fn primitive_eq(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     let left_result = gen.handle_expression(*method.host.unwrap());
     let mut prelim_stmts = left_result.prelim_stmts;
-    let right_result = gen.handle_expression(method.args.remove(0));
+    let right_result = gen.handle_expression(method.args.unwrap().remove(0));
     prelim_stmts.extend(right_result.prelim_stmts);
     let expr = swc::Expr::Bin(swc::BinExpr {
         span: DUMMY_SP,
@@ -179,9 +179,9 @@ fn primitive_eq(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> Ex
     ExpressionResult { prelim_stmts, expr }
 }
 
-fn eq_generic(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {
+fn eq_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     let a_result = gen.handle_expression(*method.host.unwrap());
-    let b_result = gen.handle_expression(method.args.remove(0));
+    let b_result = gen.handle_expression(method.args.unwrap().remove(0));
     let (prelim_stmts, args) = gen.extract_necessary(vec![a_result, b_result]);
     let args = args.into_iter().map(Into::into).collect();
     let expr = internal_method_call("eqAny", args).into();
@@ -227,10 +227,10 @@ fn array_length(gen: &mut CodeGenerator, method: ir::MethodExpression) -> Expres
     ExpressionResult { prelim_stmts, expr }
 }
 
-fn array_get(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {
+fn array_get(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     let array = gen.handle_expression(*method.host.unwrap());
     let mut prelim_stmts = array.prelim_stmts;
-    let index = gen.handle_expression(method.args.remove(0));
+    let index = gen.handle_expression(method.args.unwrap().remove(0));
     prelim_stmts.extend(index.prelim_stmts);
     let expr = swc::Expr::Call(swc::CallExpr {
         callee: swc::Callee::Expr(Box::new(member(array.expr, "at").into())),
@@ -241,12 +241,13 @@ fn array_get(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> Expre
     ExpressionResult { prelim_stmts, expr }
 }
 
-fn array_set(gen: &mut CodeGenerator, mut method: ir::MethodExpression) -> ExpressionResult {
+fn array_set(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     let array = gen.handle_expression(*method.host.unwrap());
     let mut prelim_stmts = array.prelim_stmts;
-    let index = gen.handle_expression(method.args.remove(0));
+    let mut args = method.args.unwrap();
+    let index = gen.handle_expression(args.remove(0));
     prelim_stmts.extend(index.prelim_stmts);
-    let value = gen.handle_expression(method.args.remove(0));
+    let value = gen.handle_expression(args.remove(0));
     prelim_stmts.extend(value.prelim_stmts);
     let expr = swc::Expr::Call(internal_method_call(
         "setArrayAt",

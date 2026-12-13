@@ -147,8 +147,10 @@ impl TypeChecker {
     fn infer_back_method_expression(&mut self, expr: &mut ir::MethodExpression) {
         expr.ty = self.types.infer(expr.ty).expect(ERROR);
         self.infer_back_expression_option(expr.host.as_deref_mut());
-        for arg in &mut expr.args {
-            self.infer_back_expression(arg);
+        if let Some(args) = &mut expr.args {
+            for arg in args {
+                self.infer_back_expression(arg);
+            }
         }
     }
 

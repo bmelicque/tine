@@ -135,9 +135,6 @@ impl TypeChecker {
             self.error(error, method_ident.loc);
         }
 
-        // This error will be removed later if actually called
-        self.error(DiagnosticKind::NonCalledMethod, method_ident.loc);
-
         let loc = match &object {
             Some(o) => Location::merge(o.loc(), method_ident.loc),
             None => method_ident.loc,
@@ -148,7 +145,7 @@ impl TypeChecker {
             host: object.map(Box::new),
             ty,
             method: (method_ident.loc, sym),
-            args: vec![],
+            args: None,
         }))
     }
 

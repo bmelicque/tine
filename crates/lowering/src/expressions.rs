@@ -163,8 +163,10 @@ impl Lowerer {
         expression.args = expression
             .args
             .into_iter()
+            .flatten()
             .map(|arg| self.lower_expression(arg))
-            .collect();
+            .collect::<Vec<_>>()
+            .into();
         expression
     }
 
