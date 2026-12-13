@@ -78,6 +78,37 @@ impl Ast {
         }
     }
 
+    pub fn function_def(
+        docs: Option<ast::Docs>,
+        public: bool,
+        def: ast::FunctionExpression,
+    ) -> ast::FunctionDefinition {
+        ast::FunctionDefinition {
+            loc: Location::dummy(),
+            docs,
+            public,
+            definition: def,
+        }
+    }
+    pub fn valid_named_function(
+        name: ast::Identifier,
+        params: Vec<ast::FunctionParam>,
+        return_type: Option<tine_ast::Type>,
+        body: ast::Expression,
+    ) -> ast::FunctionExpression {
+        ast::FunctionExpression {
+            loc: Location::dummy(),
+            name: Some(name),
+            type_params: None,
+            params: Some(ast::FunctionParams {
+                loc: Location::dummy(),
+                params,
+            }),
+            return_type,
+            body: Some(Box::new(body)),
+        }
+    }
+
     pub fn identifier(name: &str) -> ast::Identifier {
         ast::Identifier::new(name.to_string(), Location::dummy())
     }
@@ -105,43 +136,23 @@ impl Ast {
         }
     }
 
-    pub fn function_def(
-        docs: Option<ast::Docs>,
-        public: bool,
-        def: ast::FunctionExpression,
-    ) -> ast::FunctionDefinition {
-        ast::FunctionDefinition {
-            loc: Location::dummy(),
-            docs,
-            public,
-            definition: def,
-        }
-    }
-
-    pub fn valid_named_function(
-        name: ast::Identifier,
-        params: Vec<ast::FunctionParam>,
-        return_type: Option<tine_ast::Type>,
-        body: ast::Expression,
-    ) -> ast::FunctionExpression {
-        ast::FunctionExpression {
-            loc: Location::dummy(),
-            name: Some(name),
-            type_params: None,
-            params: Some(ast::FunctionParams {
-                loc: Location::dummy(),
-                params,
-            }),
-            return_type,
-            body: Some(Box::new(body)),
-        }
-    }
-
     pub fn type_ref(type_name: &str, args: Option<Vec<ast::Type>>) -> ast::NamedType {
         ast::NamedType {
             loc: Location::dummy(),
             name: Ast::identifier(type_name),
             args,
+        }
+    }
+
+    pub fn variant(name: &str, body: Option<Vec<ast::Type>>) -> ast::VariantDefinition {
+        let body = body.map(|body| ast::VariantBody {
+            elements: body.into_iter().map(|e| (true, e)).collect(),
+            ..Default::default()
+        });
+        ast::VariantDefinition {
+            name: Some(Ast::identifier(name)),
+            body,
+            ..Default::default()
         }
     }
 }

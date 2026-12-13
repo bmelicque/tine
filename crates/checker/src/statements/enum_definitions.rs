@@ -125,13 +125,37 @@ impl TypeChecker {
         let ty = self.get_enum_type(&variants, type_params, placeholder);
         let name = self.symbol_name(e).to_string();
         self.types.add_alias(ty, name);
-        variants.iter().for_each(|v| {
-            self.symbols.get_mut(*v).ty = ty;
-        });
+        variants.iter().for_each(|v| self.set_variant_type(*v, ty));
         let symbol = self.symbols.get_mut(e);
         symbol.ty = ty;
         symbol.variants = variants;
         ty
+    }
+    fn set_variant_type(&mut self, variant: VariantSymbolId, enum_type: types::TypeId) {
+        let params = self
+            .symbols
+            .get(variant)
+            .body
+            .iter()
+            .map(|member| self.symbols.get(*member).ty)
+            .collect::<Vec<_>>();
+
+        let ty = self.compute_variant_type(params, enum_type);
+        self.symbols.get_mut(variant).ty = ty;
+    }
+    fn compute_variant_type(
+        &mut self,
+        params: Vec<types::TypeId>,
+        enum_type: types::TypeId,
+    ) -> types::TypeId {
+        if params.is_empty() {
+            return enum_type;
+        }
+        self.intern(types::FunctionType {
+            type_params: vec![],
+            params,
+            return_type: enum_type,
+        })
     }
 
     pub fn get_enum_type(
@@ -198,4 +222,63 @@ fn split_enum_body(
     }
 
     (variants, methods)
+}
+
+#[cfg(test)]
+mod tests {
+    use tine_types::{store::TypeStore, types::Type};
+
+    use crate::utils::Ast;
+
+    use super::*;
+
+    #[test]
+    fn test_unit_variant() {
+        let node = ast::EnumDefinition {
+            name: Some(Ast::identifier("Mock")),
+            items: Some(vec![ast::EnumItem::Variant(Ast::variant(
+                "MockVariant",
+                None,
+            ))]),
+            ..Default::default()
+        };
+
+        let mut tc = TypeChecker::new();
+        let mut stmts = tc.visit_enum_definition(node);
+        let _ = stmts.remove(0).as_enum().expect("expected an enum");
+
+        let variant = tc
+            .symbols
+            .find::<VariantSymbolId, _>(|s| s.name == "MockVariant")
+            .expect("expected to find variant");
+
+        assert!(matches!(tc.resolve(variant.ty), Type::Enum(_)))
+    }
+
+    #[test]
+    fn test_variant_with_param() {
+        let node = ast::EnumDefinition {
+            name: Some(Ast::identifier("Mock")),
+            items: Some(vec![ast::EnumItem::Variant(Ast::variant(
+                "MockVariant",
+                Some(vec![Ast::identifier("int").into()]),
+            ))]),
+            ..Default::default()
+        };
+
+        let mut tc = TypeChecker::new();
+        let mut stmts = tc.visit_enum_definition(node);
+        let _ = stmts.remove(0).as_enum().expect("expected an enum");
+
+        let variant = tc
+            .symbols
+            .find::<VariantSymbolId, _>(|s| s.name == "MockVariant")
+            .expect("expected to find variant");
+
+        let Type::Function(f) = tc.resolve(variant.ty) else {
+            panic!("expected a function");
+        };
+        assert_eq!(f.params[0], TypeStore::INTEGER);
+        assert!(matches!(tc.resolve(f.return_type), Type::Enum(_)))
+    }
 }
