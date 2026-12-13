@@ -141,11 +141,11 @@ impl Into<Type> for EnumType {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Variant {
     pub name: String,
-    pub def: TypeId,
+    pub args: Vec<TypeId>,
 }
 impl Variant {
-    pub fn new(name: String, def: TypeId) -> Self {
-        Self { name, def }
+    pub fn new(name: String, args: Vec<TypeId>) -> Self {
+        Self { name, args }
     }
 }
 

@@ -2,7 +2,10 @@ mod array;
 mod json;
 
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types};
+use tine_types::{
+    store::TypeStore,
+    types::{self, FunctionType},
+};
 
 use crate::TypeChecker;
 
@@ -57,20 +60,7 @@ impl TypeChecker {
         let params = resolved.as_params().unwrap();
         assert_eq!(params.len(), 1);
         let some_type = params[0].id;
-        let some_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: some_type,
-            ..Default::default()
-        });
-        let some = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Some".into(),
-            owner: enum_id,
-            body: vec![some_arg],
-            ty,
-            ..Default::default()
-        });
+        let some = self.variant_with_arg(enum_id, ty, "Some", some_type);
 
         let none = self.insert::<VariantSymbolId>(VariantSymbol {
             name: "None".into(),
@@ -108,36 +98,10 @@ impl TypeChecker {
         let params = resolved.as_params().unwrap();
         assert_eq!(params.len(), 2);
         let ok_type = params[0].id;
-        let ok_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: ok_type,
-            ..Default::default()
-        });
-        let ok = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Ok".into(),
-            owner: enum_id,
-            body: vec![ok_arg],
-            ty,
-            ..Default::default()
-        });
+        let ok = self.variant_with_arg(enum_id, ty, "Ok", ok_type);
 
         let error_type = params[1].id;
-        let error_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: error_type,
-            ..Default::default()
-        });
-        let error = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Error".into(),
-            owner: enum_id,
-            body: vec![error_arg],
-            ty,
-            ..Default::default()
-        });
+        let error = self.variant_with_arg(enum_id, ty, "Error", error_type);
 
         let enum_ = self.symbols.get_mut(enum_id);
         enum_.variants = vec![ok, error];
@@ -152,6 +116,34 @@ impl TypeChecker {
     pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
         let result = self.types.well_known("Result");
         self.intern(types::TypeRef::new(result, vec![ok, error]))
+    }
+
+    fn variant_with_arg(
+        &mut self,
+        enum_id: EnumSymbolId,
+        enum_type: types::TypeId,
+        variant_name: &str,
+        arg_type: types::TypeId,
+    ) -> VariantSymbolId {
+        let some_arg = self.insert::<MemberSymbolId>(MemberSymbol {
+            name: format!("_0"),
+            public: true,
+            owner: enum_id.into(),
+            ty: arg_type,
+            ..Default::default()
+        });
+        let some_variant_type = self.intern(FunctionType {
+            type_params: vec![],
+            params: vec![arg_type],
+            return_type: enum_type,
+        });
+        self.insert::<VariantSymbolId>(VariantSymbol {
+            name: variant_name.into(),
+            owner: enum_id,
+            body: vec![some_arg],
+            ty: some_variant_type,
+            ..Default::default()
+        })
     }
 
     fn map_builtin(&mut self) {

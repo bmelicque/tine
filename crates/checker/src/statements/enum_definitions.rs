@@ -2,7 +2,6 @@ use tine_ast as ast;
 use tine_common::locations::Locatable;
 use tine_ir as ir;
 use tine_symbols::symbols::*;
-use tine_types::types;
 
 use crate::{substitutions::SubstitutionTable, TypeChecker};
 
@@ -17,30 +16,25 @@ impl TypeChecker {
             self.fallback_check_enum_body(node.items);
             return vec![];
         }
-        let owner_id: EnumSymbolId = self.insert(EnumSymbol {
+        let owner = EnumSymbol {
             public: node.public,
             docs: node.docs.map(|d| d.text),
             name: name.text.clone(),
             defined_at: name.loc,
             ..Default::default()
-        });
-        let Some(items) = node.items else {
-            let loc = node.loc;
-            let symbol = owner_id;
-            let def = ir::EnumDefinition { loc, symbol };
-            return vec![def.into()];
         };
 
-        let (variants, method_nodes) = split_enum_body(items);
+        let (variants, method_nodes) = split_enum_body(node.items.unwrap_or(vec![]));
+
         let (mut self_, type_params) = self.with_type_params(node.params);
 
         // Variants
-        let this = self_.declare_temporary_type(&name, &type_params);
         let variants = variants
             .into_iter()
-            .filter_map(|v| self_.visit_enum_variant(v, owner_id))
+            .filter_map(|v| self_.visit_enum_variant(v))
             .collect::<Vec<_>>();
-        let ty = self_.attach_variant_symbols(owner_id, variants, type_params.to_vec(), this);
+        let owner_id = self_.insert_enum(owner, type_params, variants, vec![]);
+        let ty = self_.symbol_type_id(owner_id);
 
         let mut self_ = self_.with_this(ty);
         let methods =
@@ -61,44 +55,34 @@ impl TypeChecker {
         stmts
     }
 
-    fn visit_enum_variant(
-        &mut self,
-        variant: ast::VariantDefinition,
-        owner: EnumSymbolId,
-    ) -> Option<VariantSymbolId> {
+    fn visit_enum_variant(&mut self, variant: ast::VariantDefinition) -> Option<VariantSymbol> {
         let Some(ident) = variant.name else {
             self.fallback_check_variant_body(variant.body);
             return None;
         };
         let body = variant
             .body
-            .map_or(vec![], |body| self.visit_variant_body(body, owner.into()));
+            .map_or(vec![], |body| self.visit_variant_body(body));
 
-        Some(self.symbols.insert(VariantSymbol {
+        Some(VariantSymbol {
             docs: variant.docs.map(|d| d.text),
             name: ident.text,
-            owner,
             body,
             defined_at: ident.loc,
             ..Default::default()
-        }))
+        })
     }
 
-    fn visit_variant_body(
-        &mut self,
-        body: ast::VariantBody,
-        owner: TypeSymbolId,
-    ) -> Vec<MemberSymbolId> {
+    fn visit_variant_body(&mut self, body: ast::VariantBody) -> Vec<MemberSymbolId> {
         body.elements
             .into_iter()
             .enumerate()
-            .map(|(i, (public, ty))| self.visit_variant_body_element(owner, ty, public, i))
+            .map(|(i, (public, ty))| self.visit_variant_body_element(ty, public, i))
             .collect::<Vec<_>>()
     }
 
     fn visit_variant_body_element(
         &mut self,
-        owner: TypeSymbolId,
         ty: ast::Type,
         public: bool,
         i: usize,
@@ -109,77 +93,9 @@ impl TypeChecker {
             name: format!("_{}", i),
             public,
             ty,
-            owner,
             defined_at: loc.zeroed(),
             ..Default::default()
         })
-    }
-
-    pub fn attach_variant_symbols(
-        &mut self,
-        e: EnumSymbolId,
-        variants: Vec<VariantSymbolId>,
-        type_params: Vec<types::TypeParam>,
-        placeholder: types::TypeId,
-    ) -> types::TypeId {
-        let ty = self.get_enum_type(&variants, type_params, placeholder);
-        let name = self.symbol_name(e).to_string();
-        self.types.add_alias(ty, name);
-        variants.iter().for_each(|v| self.set_variant_type(*v, ty));
-        let symbol = self.symbols.get_mut(e);
-        symbol.ty = ty;
-        symbol.variants = variants;
-        ty
-    }
-    fn set_variant_type(&mut self, variant: VariantSymbolId, enum_type: types::TypeId) {
-        let params = self
-            .symbols
-            .get(variant)
-            .body
-            .iter()
-            .map(|member| self.symbols.get(*member).ty)
-            .collect::<Vec<_>>();
-
-        let ty = self.compute_variant_type(params, enum_type);
-        self.symbols.get_mut(variant).ty = ty;
-    }
-    fn compute_variant_type(
-        &mut self,
-        params: Vec<types::TypeId>,
-        enum_type: types::TypeId,
-    ) -> types::TypeId {
-        if params.is_empty() {
-            return enum_type;
-        }
-        self.intern(types::FunctionType {
-            type_params: vec![],
-            params,
-            return_type: enum_type,
-        })
-    }
-
-    pub fn get_enum_type(
-        &mut self,
-        variants: &[VariantSymbolId],
-        params: Vec<types::TypeParam>,
-        placeholder: types::TypeId,
-    ) -> types::TypeId {
-        let type_variants = variants
-            .iter()
-            .map(|v| types::Variant {
-                name: self.symbol_name(*v).into(),
-                def: self.symbol_type_id(*v),
-            })
-            .collect::<Vec<_>>();
-        self.types.overwrite(
-            placeholder,
-            types::EnumType {
-                params,
-                variants: type_variants,
-                ..Default::default()
-            },
-        );
-        placeholder
     }
 
     fn fallback_check_enum_body(&mut self, body: Option<Vec<ast::EnumItem>>) {

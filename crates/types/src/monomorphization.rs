@@ -61,9 +61,14 @@ impl TypeStore {
         })
     }
     fn apply_variant(&mut self, variant: Variant, substitutions: &Substitutions) -> Variant {
+        let args = variant
+            .args
+            .into_iter()
+            .map(|a| self.apply(a, substitutions))
+            .collect();
         Variant {
             name: variant.name,
-            def: self.apply(variant.def, substitutions),
+            args,
         }
     }
 

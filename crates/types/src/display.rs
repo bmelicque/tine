@@ -1,6 +1,8 @@
 use crate::{
     store::TypeStore,
-    types::{StructType, TraitMethod, TraitType, Type, TypeId, TypeParam, TypeRef},
+    types::{
+        EnumType, StructType, TraitMethod, TraitType, Type, TypeId, TypeParam, TypeRef, Variant,
+    },
 };
 
 pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
@@ -13,12 +15,7 @@ pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
 pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
     match &store.get(ty) {
         Type::Boolean => "bool".into(),
-        Type::Enum(t) => t
-            .variants
-            .iter()
-            .map(|variant| format!("{}({})", variant.name, display_type(store, variant.def)))
-            .collect::<Vec<_>>()
-            .join(" | "),
+        Type::Enum(t) => display_enum_type(store, t),
         Type::Float => "float".into(),
         Type::Function(t) => {
             let params = display_params(store, &t.params);
@@ -46,6 +43,26 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
         Type::Unit => "()".into(),
         Type::Unknown => "unknown".into(),
     }
+}
+
+fn display_enum_type(store: &TypeStore, e: &EnumType) -> String {
+    e.variants
+        .iter()
+        .map(|variant| display_variant(store, variant))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+fn display_variant(store: &TypeStore, v: &Variant) -> String {
+    if v.args.is_empty() {
+        return v.name.clone();
+    }
+    let subtypes = v
+        .args
+        .iter()
+        .map(|a| display_type(store, *a))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("{}({})", v.name.clone(), subtypes)
 }
 
 fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {

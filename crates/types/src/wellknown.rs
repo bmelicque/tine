@@ -84,16 +84,15 @@ impl TypeStore {
 
     fn add_option(&mut self) {
         let some_param = self.add_param("T".into(), None);
-        let some_id = self.add_unique(EnumType {
-            variants: vec![
-                Variant::new("Some".into(), some_param.id),
-                Variant::new("None".into(), TypeStore::UNIT),
-            ],
+        let some = Variant::new("Some".into(), vec![some_param.id]);
+        let none = Variant::new("None".into(), vec![]);
+        let id = self.add_unique(EnumType {
+            variants: vec![some, none],
             params: vec![some_param],
             ..Default::default()
         });
-        self.add_alias(some_id, "Option".into());
-        self.well_known.insert("Option".into(), some_id);
+        self.add_alias(id, "Option".into());
+        self.well_known.insert("Option".into(), id);
     }
 
     pub fn to_option(&mut self, some_type: TypeId) -> TypeId {
@@ -108,12 +107,11 @@ impl TypeStore {
 
     fn add_result(&mut self) {
         let ok_param = self.add_param("T".into(), None);
+        let ok = Variant::new("Ok".into(), vec![ok_param.id]);
         let error_param = self.add_param("E".into(), None);
+        let error = Variant::new("Error".into(), vec![error_param.id]);
         let result_id = self.add_unique(EnumType {
-            variants: vec![
-                Variant::new("Ok".into(), ok_param.id),
-                Variant::new("Error".into(), error_param.id),
-            ],
+            variants: vec![ok, error],
             params: vec![ok_param, error_param],
             ..Default::default()
         });
