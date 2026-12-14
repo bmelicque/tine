@@ -80,6 +80,19 @@ impl Ast {
         }
     }
 
+    pub fn call<C, A>(callee: C, args: Vec<A>) -> ast::CallExpression
+    where
+        C: Into<ast::Expression>,
+        A: Into<ast::Expression>,
+    {
+        ast::CallExpression {
+            loc: Location::dummy(),
+            callee: Some(Box::new(callee.into())),
+            type_args: None,
+            args: args.into_iter().map(Into::into).collect(),
+        }
+    }
+
     pub fn function_def(
         docs: Option<ast::Docs>,
         public: bool,
@@ -113,6 +126,10 @@ impl Ast {
 
     pub fn identifier(name: &str) -> ast::Identifier {
         ast::Identifier::new(name.to_string(), Location::dummy())
+    }
+
+    pub fn int(value: i64) -> ast::IntLiteral {
+        ast::IntLiteral::new(value, Location::dummy())
     }
 
     pub fn path_expression(segments: Vec<ast::PathSegment>) -> ast::PathExpression {

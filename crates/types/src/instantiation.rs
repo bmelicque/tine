@@ -66,4 +66,16 @@ impl TypeStore {
         let ty = self.instantiate(type_, &[]);
         self.add_host_args(ty, &host_args)
     }
+
+    pub fn instantiate_return_type(&mut self, function: TypeId) -> TypeId {
+        let type_ref = match self.get(function) {
+            Type::Function(f) => return f.return_type,
+            Type::Ref(r) => r,
+            _ => panic!(),
+        };
+        match self.get(type_ref.target) {
+            Type::Function(f) => self.instantiate(f.return_type, &[]),
+            _ => panic!(),
+        }
+    }
 }

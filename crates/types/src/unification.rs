@@ -7,10 +7,12 @@ impl TypeStore {
         let monomorphized_b = self.monomorphize(b);
         let resolved_a = self.get(monomorphized_a).clone();
         let resolved_b = self.get(monomorphized_b).clone();
+
         match (resolved_a, resolved_b) {
             (Placeholder(p), _) => self.add_placeholder_constraint(p, b),
             (_, Placeholder(p)) => self.add_placeholder_constraint(p, a),
 
+            (Enum(a), Enum(b)) if a.id == b.id => self.unify_enum_placeholders(a, b),
             (Function(a), Function(b)) if a.params.len() == b.params.len() => {
                 self.unify_function_placeholders(a, b)
             }
@@ -36,6 +38,15 @@ impl TypeStore {
                 Ok(())
             }
         }
+    }
+
+    fn unify_enum_placeholders(&mut self, a: EnumType, b: EnumType) -> Result<(), ()> {
+        for (a, b) in a.variants.into_iter().zip(b.variants) {
+            for (a, b) in a.args.into_iter().zip(b.args) {
+                self.unify(a, b)?;
+            }
+        }
+        Ok(())
     }
 
     fn unify_function_placeholders(&mut self, a: FunctionType, b: FunctionType) -> Result<(), ()> {

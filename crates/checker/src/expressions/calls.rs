@@ -1,14 +1,12 @@
-use anyhow::{anyhow, bail, Result};
 use tine_ast as ast;
 use tine_common::{
     diagnostics::DiagnosticKind,
     locations::{Locatable, Location},
 };
 use tine_ir::{self as ir, Typed};
-use tine_symbols::symbols::*;
-use tine_types::types;
+use tine_types::{store::TypeStore, types};
 
-use crate::{substitutions::Substitutions, TypeChecker};
+use crate::TypeChecker;
 
 const COMPUTED_ARG_COUNT: usize = 1;
 
@@ -18,27 +16,22 @@ impl TypeChecker {
             return self.visit_call_to_computed(node).map(Into::into);
         }
 
-        let Ok((callee, callee_type)) = self.resolve_callee(node.callee) else {
-            return None;
+        let callee = self.visit_callee(node.callee.map(|c| *c))?;
+        let monomorphized_callee = match self.check_callee_type(callee.ty()) {
+            Ok(Some(f)) => f,
+            Ok(None) => {
+                self.fallback_check_args(node.args);
+                return None;
+            }
+            Err(kind) => {
+                self.error(kind, callee.loc());
+                self.fallback_check_args(node.args);
+                return None;
+            }
         };
 
-        if let ir::Expression::Identifier(ir::Identifier {
-            symbol: SymbolId::Variant(v),
-            ty,
-            loc,
-        }) = callee
-        {
-            return self.visit_variant_literal(v, ty, node.args, loc, node.loc);
-        }
-
-        let (_, mut substitutions) =
-            self.visit_type_args(node.type_args, &callee_type.type_params, node.loc);
-
-        let args =
-            self.check_arguments(node.args, &callee_type.params, &mut substitutions, node.loc);
-
-        let ty = substitutions.apply(&mut self.types, callee_type.return_type);
-        self.errors(substitutions.produce_diagnostics(&self.types), node.loc);
+        let args = self.check_arguments(node.args, &monomorphized_callee.params, node.loc);
+        let ty = self.get_return_type(callee.ty(), monomorphized_callee, node.loc);
 
         match callee {
             ir::Expression::Method(mut m) if m.args.is_none() => {
@@ -55,101 +48,35 @@ impl TypeChecker {
         }
     }
 
-    fn visit_variant_literal(
-        &mut self,
-        v: VariantSymbolId,
-        constructor: types::TypeId,
-        args: Vec<ast::Expression>,
-        variant_loc: Location,
-        loc: Location,
-    ) -> Option<ir::Expression> {
-        let (constructor, mut sub) = self.unwrap_type(constructor);
-        let symbol = self.symbols.get(v);
-        let params = symbol
-            .body
-            .clone()
-            .iter()
-            .map(|m| self.get_variant_param_type(*m, &sub))
-            .collect::<Vec<_>>();
-        let args = self.check_arguments(args, &params, &mut sub, loc);
-        let ty = sub.apply(&mut self.types, constructor);
-        let ty = self.types.infer(ty).unwrap_or(ty);
-        self.errors(sub.produce_diagnostics(&self.types), variant_loc);
-
-        let variant = ir::Identifier {
-            ty,
-            loc: variant_loc,
-            symbol: v.into(),
-        };
-        Some(ir::Expression::Call(ir::CallExpression {
-            ty,
-            loc,
-            callee: Box::new(variant.into()),
-            args,
-        }))
-    }
-
-    /// Tries to resolve the type of the function being called.
-    /// If something goes wrong (eg the callee is not a function), returns an error.
-    /// Errors are reported here if needed (eg "not callable" if wrong type, nothing if `unknown`, etc.)
-    fn resolve_callee(
-        &mut self,
-        callee: Option<Box<ast::Expression>>,
-    ) -> Result<(ir::Expression, types::FunctionType)> {
-        let Some(callee) = callee.and_then(|c| self.visit_callee(*c)) else {
-            bail!("");
-        };
-
-        if let Some(v) = try_callee_as_variant(&callee) {
-            let variant = self.symbols.get(v);
-            let (_, subs) = self.unwrap_type(callee.ty());
-            let params = variant
-                .body
-                .clone()
-                .into_iter()
-                .map(|m| self.get_variant_param_type(m, &subs))
-                .collect();
-            let f = types::FunctionType {
-                type_params: vec![],
-                params,
-                return_type: callee.ty(),
-            };
-            self.intern(f.clone());
-            return Ok((callee, f));
-        }
-
-        match self.resolve(callee.ty()) {
-            types::Type::Function(t) => Ok((callee, t)),
-            types::Type::Unknown => Err(anyhow!("")),
-            _ => {
-                let error = DiagnosticKind::NotCallable {
-                    type_name: self.types.display(callee.ty()),
-                };
-                self.error(error, callee.loc());
-                Err(anyhow!(""))
-            }
-        }
-    }
-    fn visit_callee(&mut self, callee: ast::Expression) -> Option<ir::Expression> {
-        match callee {
+    fn visit_callee(&mut self, callee: Option<ast::Expression>) -> Option<ir::Expression> {
+        match callee? {
             ast::Expression::Path(p) => self.visit_path_expression(p, super::PathContext::Call),
             expr => self.visit_expression(expr),
         }
     }
-    fn get_variant_param_type(
+
+    /// Check the type of the callee to make sure it is indeed callable.
+    ///
+    /// If everything's ok, returns the monomorphized type of the callee.
+    fn check_callee_type(
         &mut self,
-        symbol: MemberSymbolId,
-        subs: &Substitutions,
-    ) -> types::TypeId {
-        let ty = self.symbol_type_id(symbol);
-        subs.apply(&mut self.types, ty)
+        callee: types::TypeId,
+    ) -> Result<Option<types::FunctionType>, DiagnosticKind> {
+        use types::Type::*;
+        let callee = self.types.monomorphize(callee);
+        match self.resolve(callee) {
+            Function(f) => Ok(Some(f)),
+            Unknown => Ok(None),
+            _ => Err(DiagnosticKind::NotCallable {
+                type_name: self.types.display(callee),
+            }),
+        }
     }
 
     fn check_arguments(
         &mut self,
         args: Vec<ast::Expression>,
         params: &[types::TypeId],
-        substitutions: &mut Substitutions,
         node_loc: Location,
     ) -> Vec<ir::Expression> {
         if args.len() != params.len() {
@@ -162,9 +89,63 @@ impl TypeChecker {
 
         params
             .iter()
-            .zip(args.into_iter())
-            .filter_map(|(param, arg)| self.check_expression_against(arg, *param, substitutions))
+            .zip(args)
+            .filter_map(|(param, arg)| self.check_argument(arg, *param))
             .collect()
+    }
+
+    fn check_argument(
+        &mut self,
+        arg: ast::Expression,
+        param: types::TypeId,
+    ) -> Option<ir::Expression> {
+        let loc = arg.loc();
+        let arg = self.visit_expression(arg)?;
+        let arg_type = self.types.monomorphize(arg.ty());
+        if self.types.unify(arg_type, param).is_err() {
+            let kind = DiagnosticKind::MismatchedTypes {
+                left_name: self.types.display(param),
+                right_name: self.types.display(arg.ty()),
+            };
+            self.error(kind, loc);
+        }
+        Some(arg)
+    }
+
+    fn get_return_type(
+        &mut self,
+        instantiated_callee: types::TypeId,
+        monomorphized_callee: types::FunctionType,
+        error_loc: Location,
+    ) -> types::TypeId {
+        let instantiated_return_type = self.types.instantiate_return_type(instantiated_callee);
+        let monomorphized_return_type = self.types.monomorphize(instantiated_return_type);
+        let cannot_unify = self
+            .types
+            .unify(monomorphized_callee.return_type, monomorphized_return_type)
+            .is_err();
+        if cannot_unify {
+            self.error(DiagnosticKind::CannotInferType, error_loc);
+            return TypeStore::UNKNOWN;
+        }
+
+        match self.types.infer(instantiated_return_type) {
+            Ok(ty) => ty,
+            Err(()) => {
+                self.error(DiagnosticKind::CannotInferType, error_loc);
+                TypeStore::UNKNOWN
+            }
+        }
+    }
+
+    /// Check the args like regular expressions.
+    ///
+    /// Used when callee visit has failed and call visit exits early, so args
+    /// can still be checked.
+    fn fallback_check_args(&mut self, args: Vec<ast::Expression>) {
+        for arg in args {
+            self.visit_expression(arg);
+        }
     }
 
     fn visit_call_to_computed(&mut self, node: ast::CallExpression) -> Option<ir::CallExpression> {
@@ -242,12 +223,38 @@ fn is_computed_call(node: Option<&ast::Expression>) -> bool {
     }
 }
 
-fn try_callee_as_variant(callee: &ir::Expression) -> Option<VariantSymbolId> {
-    let ir::Expression::Identifier(i) = callee else {
-        return None;
-    };
-    match i.symbol {
-        SymbolId::Variant(v) => Some(v),
-        _ => None,
+#[cfg(test)]
+mod tests {
+    use tine_types::types::{Type, TypeRef};
+
+    use crate::utils::Ast;
+
+    use super::*;
+
+    #[test]
+    fn test_variant_call() {
+        let mut tc = TypeChecker::new();
+
+        let node = Ast::call(
+            Ast::path_expression(vec![
+                Ast::path_segment("Option", None),
+                Ast::path_segment("Some", None),
+            ]),
+            vec![Ast::int(42)],
+        );
+
+        let result = tc
+            .visit_call_expression(node)
+            .expect("expected type check to be ok");
+
+        let result_type = tc.resolve(result.ty());
+        assert_eq!(
+            result_type,
+            Type::Ref(TypeRef {
+                target: tc.types.well_known("Option"),
+                own_args: vec![TypeStore::INTEGER],
+                host_args: vec![]
+            }),
+        );
     }
 }
