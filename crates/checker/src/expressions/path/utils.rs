@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use tine_ast as ast;
-use tine_common::diagnostics::DiagnosticKind;
+use tine_common::{diagnostics::DiagnosticKind, locations::Location};
 use tine_ir as ir;
 use tine_symbols::symbols::*;
 use tine_types::types;
@@ -13,14 +13,13 @@ impl TypeChecker {
         &mut self,
         segments: &VecDeque<ast::PathSegment>,
     ) -> Result<(), ()> {
-        match segments.len() {
-            0 => Ok(()),
-            _ => {
-                let member = segments[0].ident.as_str().to_string();
-                let loc = segments[0].loc;
-                self.error(DiagnosticKind::UnknownMember { member }, loc);
-                return Err(());
-            }
+        if segments.is_empty() {
+            Ok(())
+        } else {
+            let member = segments[0].ident.as_str().to_string();
+            let loc = segments[0].loc;
+            self.error(DiagnosticKind::UnknownMember { member }, loc);
+            Err(())
         }
     }
 
@@ -58,26 +57,18 @@ impl TypeChecker {
         let method_name = method_segment.ident.as_str();
         let loc = method_segment.loc;
         self.assert_path_end(&segments).ok()?;
-        let symbol = self.find_method(host_type, method_name, is_static);
-        let Some(result) = symbol else {
-            let member = method_segment.ident.as_str().to_string();
-            self.error(DiagnosticKind::UnknownMember { member }, loc);
-            return None;
-        };
-        let symbol = match result {
-            Ok(symbol) => symbol,
-            Err(kind) => {
+
+        let symbol = match self.find_method(host_type, method_name, is_static) {
+            Some(Ok(symbol)) => self.handle_param_as_static_host(host, host_type, symbol, loc),
+            Some(Err(kind)) => {
                 self.error(kind, method_segment.loc);
                 return None;
             }
-        };
-        let symbol = if let types::Type::Param(_) = self.resolve(host_type) {
-            let mut symbol = self.symbols.get(symbol).clone();
-            symbol.owner = host;
-            self.symbols.insert::<MethodSymbolId>(symbol)
-        } else {
-            self.symbols.get_mut(symbol).access.read(loc);
-            symbol
+            None => {
+                let member = method_segment.ident.as_str().to_string();
+                self.error(DiagnosticKind::UnknownMember { member }, loc);
+                return None;
+            }
         };
 
         let ty = self.symbol_type_id(symbol);
@@ -88,6 +79,28 @@ impl TypeChecker {
             loc,
             symbol: symbol.into(),
         }))
+    }
+
+    fn handle_param_as_static_host(
+        &mut self,
+        host: TypeSymbolId,
+        host_type: types::TypeId,
+        method: MethodSymbolId,
+        method_loc: Location,
+    ) -> MethodSymbolId {
+        let types::Type::Param(_) = self.resolve(host_type) else {
+            self.read_symbol(method, method_loc);
+            return method;
+        };
+
+        let mut symbol = self.symbols.get(method).clone();
+        if symbol.owner != host {
+            symbol.owner = host;
+            self.symbols.insert::<MethodSymbolId>(symbol)
+        } else {
+            self.read_symbol(method, method_loc);
+            method
+        }
     }
 }
 
