@@ -291,6 +291,14 @@ impl TupleType {
             .unwrap_or(TypeStore::UNKNOWN)
     }
 }
+impl From<Vec<TypeId>> for TupleType {
+    fn from(elements: Vec<TypeId>) -> Self {
+        Self {
+            params: vec![],
+            elements,
+        }
+    }
+}
 impl Into<Type> for TupleType {
     fn into(self) -> Type {
         Type::Tuple(self)

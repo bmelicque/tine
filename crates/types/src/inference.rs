@@ -13,9 +13,9 @@ impl TypeStore {
         }
     }
 
-    fn infer_placeholder(&self, placeholder: Placeholder) -> Result<TypeId, ()> {
+    fn infer_placeholder(&mut self, placeholder: Placeholder) -> Result<TypeId, ()> {
         match self.resolved_placeholders.get(&placeholder).copied() {
-            Some(resolved) => Ok(resolved),
+            Some(resolved) => self.infer(resolved),
             None => Err(()),
         }
     }

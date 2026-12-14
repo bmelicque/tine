@@ -10,16 +10,17 @@ impl TypeStore {
     /// Monomorphized types should usually be short-lived and used inside type
     /// operations, not stored on nodes.
     pub fn monomorphize(&mut self, type_: TypeId) -> TypeId {
-        let Type::Ref(r) = self.get(type_) else {
-            return type_;
-        };
-
+        match self.get(type_) {
+            Type::Ref(r) => self.monomorphize_ref(r.clone()),
+            _ => type_,
+        }
+    }
+    fn monomorphize_ref(&mut self, r: TypeRef) -> TypeId {
         let mut substitutions: Substitutions = r.host_args.iter().copied().collect();
         let own_params = self.get(r.target).as_params().unwrap_or(&[]);
         for (param, &arg) in own_params.into_iter().zip(&r.own_args) {
             substitutions.insert(param.id, arg);
         }
-
         self.apply(r.target, &substitutions)
     }
 
@@ -108,7 +109,7 @@ impl TypeStore {
         for own_arg in &mut ty.own_args {
             *own_arg = self.apply(*own_arg, substitutions);
         }
-        self.monomorphize(ty.target)
+        self.monomorphize_ref(ty)
     }
 
     fn apply_struct(&mut self, ty: StructType, substitutions: &Substitutions) -> TypeId {
@@ -174,5 +175,70 @@ impl TypeStore {
             params: vec![],
             elements,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_monomorphize_struct() {
+        let mut store = TypeStore::new();
+
+        let param = store.add_param("T".into(), None);
+        let struct_type = store.add_unique(StructType {
+            params: vec![param.clone()],
+            fields: vec![StructField::new("mock".into(), param.id)],
+            ..Default::default()
+        });
+
+        let instance = store.add(TypeRef {
+            target: struct_type,
+            own_args: vec![TypeStore::INTEGER],
+            host_args: vec![],
+        });
+
+        let result = store.monomorphize(instance);
+        let struct_ = store
+            .get(result)
+            .as_struct()
+            .cloned()
+            .expect("expected a struct type");
+
+        assert!(struct_.params.is_empty());
+        assert_eq!(struct_.fields.len(), 1);
+        assert_eq!(struct_.fields[0].def, TypeStore::INTEGER);
+    }
+
+    #[test]
+    fn test_monomorphize_type_ref() {
+        let mut store = TypeStore::new();
+
+        let host_param = store.add_param("T".into(), None);
+        let method_param = store.add_param("U".into(), None);
+        let method_type = store.add(FunctionType {
+            type_params: vec![method_param.clone()],
+            params: vec![host_param.id, method_param.id],
+            return_type: TypeStore::UNIT,
+        });
+
+        let instance = store.add(TypeRef {
+            target: method_type,
+            own_args: vec![TypeStore::INTEGER],
+            host_args: vec![(host_param.id, TypeStore::STRING)],
+        });
+
+        let result = store.monomorphize(instance);
+        let function = store
+            .get(result)
+            .as_function()
+            .cloned()
+            .expect("expected a function type");
+
+        assert!(function.type_params.is_empty());
+        assert_eq!(function.params.len(), 2);
+        assert_eq!(function.params[0], TypeStore::STRING);
+        assert_eq!(function.params[1], TypeStore::INTEGER);
     }
 }

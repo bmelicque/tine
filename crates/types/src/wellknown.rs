@@ -180,8 +180,11 @@ impl TypeStore {
         let key_param = self.add_param("K".into(), Some(vec![eq_trait, hash_trait]));
         let value_param = self.add_param("V".into(), None);
 
+        let entry = self.add(TupleType::from(vec![key_param.id, value_param.id]));
+        let entries = self.to_array(entry);
         let id = self.add_unique(StructType {
             params: vec![key_param, value_param],
+            fields: vec![StructField::new("entries".to_string(), entries)],
             ..Default::default()
         });
         self.add_alias(id, "Map".to_string());
@@ -196,6 +199,7 @@ impl TypeStore {
         let param = self.add_param("T".into(), None);
 
         let id = self.add_unique(StructType {
+            fields: vec![StructField::new("inner".into(), param.id)],
             params: vec![param],
             ..Default::default()
         });

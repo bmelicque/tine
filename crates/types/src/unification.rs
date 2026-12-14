@@ -16,6 +16,7 @@ impl TypeStore {
             (Function(a), Function(b)) if a.params.len() == b.params.len() => {
                 self.unify_function_placeholders(a, b)
             }
+            (Struct(a), Struct(b)) if a.id == b.id => self.unify_struct_placeholders(a, b),
             (Tuple(a), Tuple(b)) => self.unify_tuple_placeholders(a, b),
             (Trait(_), _) => self.unify_trait_with_type(a, b),
             (_, Trait(_)) => self.unify_trait_with_type(b, a),
@@ -54,6 +55,13 @@ impl TypeStore {
             self.unify(a, b)?;
         }
         self.unify(a.return_type, b.return_type)
+    }
+
+    fn unify_struct_placeholders(&mut self, a: StructType, b: StructType) -> Result<(), ()> {
+        for (a, b) in a.fields.into_iter().zip(b.fields) {
+            self.unify(a.def, b.def)?;
+        }
+        Ok(())
     }
 
     fn unify_tuple_placeholders(&mut self, a: TupleType, b: TupleType) -> Result<(), ()> {

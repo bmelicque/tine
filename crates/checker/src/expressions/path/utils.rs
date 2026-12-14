@@ -28,6 +28,7 @@ impl TypeChecker {
         segment: ast::PathSegment,
         sym: SymbolId,
     ) -> ir::Identifier {
+        self.read_symbol(sym, segment.loc);
         let expressed_type_args = segment
             .generic_args
             .unwrap_or(vec![])
@@ -106,4 +107,41 @@ impl TypeChecker {
 
 fn is_static(method: &MethodSymbol) -> bool {
     method.receiver == MethodReceiverKind::Static
+}
+
+#[cfg(test)]
+mod tests {
+    use tine_ir::Typed;
+    use tine_types::store::TypeStore;
+
+    use crate::utils::Ast;
+
+    use super::*;
+
+    #[test]
+    fn test_visit_static_method_path_with_host_params() {
+        let mut tc = TypeChecker::new();
+        let host_node = Ast::path_segment(
+            "Map",
+            Some(vec![
+                Ast::identifier("str").into(),
+                Ast::identifier("int").into(),
+            ]),
+        );
+        let node = Ast::path_expression(vec![host_node, Ast::path_segment("new", None)]);
+
+        let expression = tc
+            .visit_path_expression(node, crate::PathContext::Call)
+            .expect("expected an expresion");
+        assert!(tc.diagnostics.is_empty());
+        let type_ = tc
+            .resolve(expression.ty())
+            .as_ref()
+            .cloned()
+            .expect("expected a type ref");
+        assert_eq!(type_.host_args.len(), 2);
+        assert_eq!(type_.host_args[0].1, TypeStore::STRING);
+        assert_eq!(type_.host_args[1].1, TypeStore::INTEGER);
+        assert!(type_.own_args.is_empty());
+    }
 }
