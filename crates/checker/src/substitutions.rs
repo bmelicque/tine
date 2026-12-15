@@ -68,6 +68,11 @@ impl Substitutions {
         match (g, c) {
             (Param(p), _) => self.unify_param_with_type(tc, p, concrete),
             (Ref(type_ref), _) => self.unify_ref_with_type(tc, generic, type_ref, concrete, loc),
+            (Trait(_), Ref(_)) => {
+                if !tc.can_be_coerced_into(concrete, generic, true) {
+                    self.push_mismatched(generic, concrete);
+                }
+            }
             (_, Ref(type_ref)) => self.unify_type_with_ref(tc, generic, concrete, type_ref, loc),
             // TODO: (type, param)
             (Function(e), Function(a)) => {
