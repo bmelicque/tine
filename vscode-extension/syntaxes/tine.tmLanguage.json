@@ -45,38 +45,12 @@
             "patterns": [
                 {
                     "include": "#markup-element"
-                },
-                {
-                    "include": "#markup-self-closing"
-                }
-            ]
-        },
-        "markup-self-closing": {
-            "name": "meta.tag.tine",
-            "begin": "(<)([A-Za-z][A-Za-z0-9_-]*)",
-            "beginCaptures": {
-                "1": {
-                    "name": "punctuation.definition.tag.begin.tine"
-                },
-                "2": {
-                    "name": "entity.name.tag.tine"
-                }
-            },
-            "end": "/>",
-            "endCaptures": {
-                "0": {
-                    "name": "punctuation.definition.tag.end.tine"
-                }
-            },
-            "patterns": [
-                {
-                    "include": "#markup-attributes"
                 }
             ]
         },
         "markup-element": {
             "name": "meta.tag.tine",
-            "begin": "(<)([A-Za-z][A-Za-z0-9_-]*)",
+            "begin": "(<)([A-Za-z][A-Za-z0-9_-]*)\\s*",
             "beginCaptures": {
                 "1": {
                     "name": "punctuation.definition.tag.begin.tine"
@@ -85,25 +59,24 @@
                     "name": "entity.name.tag.tine"
                 }
             },
-            "end": "(</)([A-Za-z][A-Za-z0-9_-]*)(\\s*>)",
+            "end": "(/>)|(</)(\\2)(\\s*>)",
             "endCaptures": {
                 "1": {
-                    "name": "punctuation.definition.tag.begin.tine"
+                    "name": "punctuation.definition.tag.end.tine"
                 },
                 "2": {
-                    "name": "entity.name.tag.tine"
+                    "name": "punctuation.definition.tag.end.tine"
                 },
                 "3": {
+                    "name": "entity.name.tag.tine"
+                },
+                "4": {
                     "name": "punctuation.definition.tag.end.tine"
                 }
             },
             "patterns": [
                 {
                     "include": "#markup-attributes"
-                },
-                {
-                    "match": ">",
-                    "name": "punctuation.definition.tag.end.tine"
                 },
                 {
                     "include": "#markup-children"
@@ -122,6 +95,10 @@
                             "name": "keyword.operator.assignment.tine"
                         }
                     }
+                },
+                {
+                    "match": ">",
+                    "name": "punctuation.definition.tag.end.tine"
                 },
                 {
                     "begin": "\"",
@@ -171,8 +148,8 @@
                     "include": "#markup"
                 },
                 {
-                    "begin": "{",
-                    "end": "}",
+                    "begin": "\\{",
+                    "end": "\\}",
                     "patterns": [
                         {
                             "include": "#expressions"
@@ -180,7 +157,8 @@
                     ]
                 },
                 {
-                    "name": "markup.content.tine"
+                    "name": "markup.content.tine",
+                    "match": "[^<{]+"
                 }
             ]
         },
@@ -232,13 +210,24 @@
         "types": {
             "patterns": [
                 {
-                    "begin": "\\b([A-Z][A-Za-z0-9_]*)<\\b",
+                    "begin": "\\b([A-Z][A-Za-z0-9_]*)(.?)(<)\\b",
                     "beginCaptures": {
                         "1": {
                             "name": "entity.name.type.tine"
+                        },
+                        "2": {
+                            "name": "punctuation.operator.accessor.tine"
+                        },
+                        "3": {
+                            "name": "punctuation.definition.tag.start.tine"
                         }
                     },
-                    "end": ">",
+                    "end": "(>)",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.definition.tag.start.tine"
+                        }
+                    },
                     "patterns": [
                         {
                             "include": "#type-parameters"

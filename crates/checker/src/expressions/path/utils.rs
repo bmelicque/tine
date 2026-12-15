@@ -28,7 +28,7 @@ impl TypeChecker {
         segment: ast::PathSegment,
         sym: SymbolId,
     ) -> ir::Identifier {
-        self.read_symbol(sym, segment.loc);
+        self.read_symbol(sym, segment.ident.loc);
         let expressed_type_args = segment
             .generic_args
             .unwrap_or(vec![])

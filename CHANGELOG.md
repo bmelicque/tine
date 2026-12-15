@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 ### Fixed
 
 - Fixed behavior for non-called methods
+- Fixed syntax highlight for markup and type params
 
 ## [0.3.1] - 2026-12-09
 
