@@ -5,6 +5,14 @@ use crate::{
     types::{Placeholder, Type, TypeId, TypeParam},
 };
 
+#[derive(Debug, Clone)]
+pub struct ConstraintInfo {
+    /// Resolved type for this placeholder
+    pub resolved_type: TypeId,
+    /// Traits (constraints) this type must implement
+    pub constraints: HashSet<TypeId>,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct TypeStore {
     pub(crate) arena: Vec<Type>,
@@ -149,6 +157,20 @@ impl TypeStore {
 
     pub fn display(&self, ty: TypeId) -> String {
         display_type(self, ty)
+    }
+
+    /// Return constraints to check for each resolved placeholder.
+    pub fn get_constraints(&self) -> Vec<ConstraintInfo> {
+        self.resolved_placeholders
+            .iter()
+            .filter_map(|(placeholder, id)| {
+                Some((self.placeholder_constraints.get(placeholder)?, id))
+            })
+            .map(|(constraints, id)| ConstraintInfo {
+                resolved_type: *id,
+                constraints: constraints.clone(),
+            })
+            .collect()
     }
 }
 

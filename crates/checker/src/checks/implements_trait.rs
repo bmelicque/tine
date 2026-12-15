@@ -80,7 +80,15 @@ impl TypeChecker {
         let expected_type = types.add_host_args(expected_type, &expected.1);
         let expected_type = types.monomorphize(expected_type);
 
-        types.unify(got_type, expected_type).is_ok()
+        if !types.unify(got_type, expected_type).is_ok() {
+            return false;
+        }
+
+        types
+            .to_constraints()
+            .into_iter()
+            .flat_map(|i| i.constraints.into_iter().map(move |c| (i.resolved_type, c)))
+            .all(|(type_, constraint)| self.check_implements_trait(type_, constraint, true))
     }
 }
 

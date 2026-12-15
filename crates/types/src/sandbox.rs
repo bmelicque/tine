@@ -1,11 +1,33 @@
 use std::ops::{Deref, DerefMut};
 
-use crate::store::TypeStore;
+use crate::store::{ConstraintInfo, TypeStore};
 
 pub struct TypesSandbox<'types> {
     old_arena_size: usize,
     types: &'types mut TypeStore,
 }
+
+impl TypesSandbox<'_> {
+    pub fn to_constraints(self) -> Vec<ConstraintInfo> {
+        let start = self.old_arena_size as u32;
+        self.resolved_placeholders
+            .iter()
+            .filter(|(placeholder, id)| placeholder.id >= start || **id >= start)
+            .filter_map(|(placeholder, id)| {
+                Some((self.placeholder_constraints.get(placeholder)?, id))
+            })
+            .map(|(constraints, id)| ConstraintInfo {
+                resolved_type: *id,
+                constraints: constraints
+                    .iter()
+                    .filter(|c| **c >= start)
+                    .copied()
+                    .collect(),
+            })
+            .collect()
+    }
+}
+
 impl Drop for TypesSandbox<'_> {
     fn drop(&mut self) {
         let len = self.old_arena_size as u32;
