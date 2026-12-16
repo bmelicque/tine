@@ -64,10 +64,8 @@ impl TypeChecker {
     ) -> Option<ir::Expression> {
         let segment = segments.pop_front().unwrap();
         self.assert_path_end(&segments).ok()?;
-        Some(
-            self.visit_first_segment_with_args(segment, sym.into())
-                .into(),
-        )
+        let expr = self.visit_first_segment_with_args(segment, sym.into());
+        Some(expr.into())
     }
 
     fn visit_primitive_path(
@@ -139,5 +137,53 @@ impl TypeChecker {
             ty: self.symbol_type_id(sym),
             symbol: sym.into(),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tine_types::types::FunctionType;
+
+    use crate::utils::Ast;
+
+    use super::*;
+
+    fn add_mock_generic_function(tc: &mut TypeChecker) {
+        let type_param = tc.add_type_param("T".into());
+        let type_ = tc.intern(FunctionType {
+            type_params: vec![type_param.clone()],
+            params: vec![type_param.id],
+            return_type: type_param.id,
+        });
+
+        tc.insert::<FunctionSymbolId>(FunctionSymbol {
+            name: "foo".to_string(),
+            param_names: vec!["x".into()],
+            ty: type_,
+            ..Default::default()
+        });
+    }
+
+    #[test]
+    fn test_visit_generic_function() {
+        let mut tc = TypeChecker::new();
+        add_mock_generic_function(&mut tc);
+
+        let node = Ast::path_segment("foo", None).into();
+
+        let result = tc
+            .visit_path_expression(node, PathContext::Call)
+            .expect("expected an expression")
+            .as_identifier()
+            .cloned()
+            .expect("expected an identifier");
+
+        let type_ = tc
+            .resolve(result.ty)
+            .as_ref()
+            .cloned()
+            .expect("expected a type ref");
+
+        assert_eq!(type_.own_args.len(), 1);
     }
 }

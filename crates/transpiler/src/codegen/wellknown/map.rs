@@ -5,7 +5,7 @@ use tine_types::{store::TypeStore, types};
 
 use crate::codegen::{
     expressions::ExpressionResult,
-    utils::{call, ident_from_str, member, method_call},
+    utils::{ident_from_str, member, method_call},
     wellknown::WellknownSymbols,
     CodeGenerator,
 };
@@ -44,7 +44,7 @@ fn new_map(gen: &mut CodeGenerator, expr: ir::CallExpression) -> ExpressionResul
         true => light_constructor(),
         false => regular_constructor(),
     };
-    call(constructor, vec![]).into()
+    method_call(constructor, "new", vec![]).into()
 }
 
 fn map_type_cast(

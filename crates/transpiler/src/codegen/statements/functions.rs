@@ -23,7 +23,7 @@ impl CodeGenerator<'_, '_> {
         name: FunctionSymbolId,
     ) -> swc::FnDecl {
         let name = &self.symbols.get(name).name;
-        let type_params = self.get_type_params(node.ty);
+        let type_params = self.get_all_type_params(node.name.1.into());
 
         swc::FnDecl {
             ident: safe_ident_from_str(name),
@@ -40,7 +40,7 @@ impl CodeGenerator<'_, '_> {
         let method = self.symbols.get(name);
         let constructor = self.generate_constructor_name(method.owner.into(), &method.owner_args);
 
-        let type_params = self.get_type_params(node.ty);
+        let type_params = self.get_all_type_params(name.into());
         let name = self.symbol_name(name);
 
         let left =
@@ -87,7 +87,7 @@ impl CodeGenerator<'_, '_> {
             true => member(constructor, &method.name).into(),
             false => member(member(constructor, "prototype"), &method.name).into(),
         };
-        let type_params = self.get_type_params(node.ty);
+        let type_params = self.get_all_type_params(node.name.1.into());
         let right = self
             .handle_function(type_params, node.params, node.body)
             .into();
@@ -112,12 +112,12 @@ impl CodeGenerator<'_, '_> {
 
     pub fn handle_function_params(
         &mut self,
-        type_params: Vec<types::TypeParam>,
+        all_type_params: Vec<types::TypeParam>,
         params: Vec<(Location, VariableSymbolId)>,
     ) -> Vec<swc::Pat> {
-        let type_params = type_params
+        let type_params = all_type_params
             .into_iter()
-            .filter(|tp| self.kept_params.contains(tp))
+            .filter(|tp| tp.constraints.as_ref().map_or(0, |c| c.len()) > 0)
             .map(|tp| safe_ident_from_str(&tp.name).into())
             .collect::<Vec<_>>();
         let params = params
@@ -130,4 +130,55 @@ impl CodeGenerator<'_, '_> {
     fn is_static(&mut self, def: &ir::MethodDefinition) -> bool {
         self.symbols.get(def.name.1).is_static()
     }
+
+    /// Get all the type params (both the symbol's and its host's) of the given
+    /// symbol's type
+    fn get_all_type_params(&self, symbol: SymbolId) -> Vec<types::TypeParam> {
+        let own_params = self
+            .resolve(self.symbol_type_id(symbol))
+            .as_params()
+            .unwrap_or(&[]);
+
+        let mut host_params = self.get_host_params(symbol);
+
+        host_params.extend(own_params.into_iter().cloned());
+        host_params
+    }
+
+    /// Get the symbol's host params
+    fn get_host_params(&self, symbol: SymbolId) -> Vec<types::TypeParam> {
+        let SymbolId::Method(symbol) = symbol else {
+            return vec![];
+        };
+
+        let symbol = self.symbols.get(symbol);
+        let owner_params = self
+            .resolve(self.symbol_type_id(symbol.owner))
+            .as_params()
+            .unwrap_or(&[]);
+        let owner_args = &symbol.owner_args;
+
+        let mut result = Vec::new();
+        use types::Type::*;
+        for param in owner_params {
+            let arg = owner_args.get(param).map(|&a| self.resolve(a));
+            match arg {
+                Some(Param(p)) => result.push(merge_params(p, param)),
+                Some(_) => {}
+                None => result.push(param.clone()),
+            }
+        }
+        result
+    }
+}
+
+fn merge_params(target: &types::TypeParam, extra: &types::TypeParam) -> types::TypeParam {
+    let mut result = target.clone();
+    if let Some(constraints) = &extra.constraints {
+        result
+            .constraints
+            .get_or_insert_default()
+            .extend(constraints);
+    }
+    result
 }

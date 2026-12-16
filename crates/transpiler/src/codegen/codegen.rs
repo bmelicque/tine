@@ -1,8 +1,5 @@
 use crate::{
-    codegen::{
-        function_analyzer::find_params_used_as_static_hosts, utils::ident_from_str,
-        wellknown::WellknownSymbols,
-    },
+    codegen::{utils::ident_from_str, wellknown::WellknownSymbols},
     ownership_analyser::{analyse_program, OwnershipAction, OwnershipMap},
 };
 use swc_common::{sync::Lrc, SourceMap, DUMMY_SP};
@@ -23,8 +20,6 @@ pub struct CodeGenerator<'ty, 'sym> {
     /// Should the `break` statements be converted to `return` statements.
     /// This is used when generating `for` and `for ... in` expressions, which are translated to IIFEs.
     next_temp_id: usize,
-
-    pub kept_params: Vec<types::TypeParam>,
 
     // Used when replacing `break X` by `TARGET = X; break`
     pub(crate) break_target: Option<(swc::Ident, types::TypeId)>,
@@ -47,14 +42,12 @@ impl CodeGenerator<'_, '_> {
             ownership: OwnershipMap::default(),
             name,
             next_temp_id: 0,
-            kept_params: vec![],
             break_target: None,
         }
     }
 
     pub fn program_to_swc_module(&mut self, ir: ir::Program) -> swc::Module {
         self.ownership = analyse_program(&ir, self.types, self.symbols);
-        self.kept_params = find_params_used_as_static_hosts(&ir, &self.symbols, &self.types);
         let items: Vec<swc::ModuleItem> = ir
             .statements
             .into_iter()

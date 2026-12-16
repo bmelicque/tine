@@ -28,7 +28,7 @@ impl TypeStore {
             .collect::<Result<Vec<_>, _>>()?;
         let return_type = self.infer(ty.return_type)?;
         let ty = self.add(FunctionType {
-            type_params: vec![],
+            type_params: ty.type_params,
             params,
             return_type,
         });
