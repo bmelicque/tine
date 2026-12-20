@@ -76,7 +76,7 @@ impl CodeGenerator<'_, '_> {
         assign_type: TypeId,
         value: ir::Expression,
     ) -> Vec<swc::Stmt> {
-        let value_result = self.handle_assigned_value(value, assign_type);
+        let value_result = self.handle_bound_expression(value, assign_type);
 
         let mut stmts = value_result.prelim_stmts;
 
@@ -199,7 +199,7 @@ impl CodeGenerator<'_, '_> {
             panic!("only identifier patterns should have survived lowering")
         };
 
-        let expr_result = self.handle_assigned_value(node.value, declared.ty);
+        let expr_result = self.handle_bound_expression(node.value, declared.ty);
         let stmts = expr_result.prelim_stmts;
         let name = self.handle_pattern(node.pattern);
         let decl = swc::Decl::Var(Box::new(swc::VarDecl {

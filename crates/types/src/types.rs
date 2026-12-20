@@ -173,6 +173,11 @@ impl Into<Type> for TypeParam {
         Type::Param(self)
     }
 }
+impl TypeParam {
+    pub fn has_constraints(&self) -> bool {
+        self.constraints.as_ref().map_or(false, |c| c.len() > 0)
+    }
+}
 
 /// Placeholders for types that have yet to be inferred.
 ///
