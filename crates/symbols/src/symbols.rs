@@ -101,6 +101,12 @@ impl TypeSymbolId {
             _ => None,
         }
     }
+    pub fn as_trait(&self) -> Option<TraitSymbolId> {
+        match self {
+            Self::Trait(t) => Some(*t),
+            _ => None,
+        }
+    }
 }
 impl Default for TypeSymbolId {
     fn default() -> Self {

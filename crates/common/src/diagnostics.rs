@@ -149,6 +149,10 @@ pub enum DiagnosticKind {
     NotIterable {
         type_name: String,
     },
+    NotObjectSafe {
+        trait_name: String,
+        method_name: String,
+    },
     PubMut,
     RefutablePatternExpected,
     StaticMutMethod,
@@ -339,6 +343,9 @@ impl Display for DiagnosticKind {
             }
             Self::StaticMutMethod => {
                 write!(f, "methods cannot be both static and mutating")
+            }
+            Self::NotObjectSafe { trait_name, method_name } => {
+                write!(f, "trait `{trait_name}` cannot be used as a type because method `{method_name}` is static")
             }
             Self::PubMut => write!(f, "cannot declare variables that are both public and mutable"),
             Self::TooManyParams { expected, got } => {

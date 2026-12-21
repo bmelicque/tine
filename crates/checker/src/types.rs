@@ -75,6 +75,9 @@ impl TypeChecker {
 
     fn visit_type_ref(&mut self, node: ast::NamedType, ty: types::TypeId) -> types::TypeId {
         let type_ = self.resolve(ty);
+        if let Err(kind) = self.check_object_safety(ty) {
+            self.error(kind, node.loc);
+        }
         let params = type_.as_params().unwrap_or(&[]);
         let arity = params.len();
         let arg_count = node.args.as_ref().map_or(0, |a| a.len());
@@ -124,6 +127,33 @@ impl TypeChecker {
         match node {
             Some(t) => self.visit_type(*t),
             None => self.types.add_new_placeholder(None),
+        }
+    }
+
+    /// Check whether a trait is 'object safe'.
+    ///
+    /// This means the trait contains no static method, so it can be used as a
+    /// type in any position. Traits containing static methods can only be used
+    /// as type constraints for generics.
+    fn check_object_safety(&self, type_: types::TypeId) -> Result<(), DiagnosticKind> {
+        let Some(symbol) = self.resolve_type_symbol(type_) else {
+            return Ok(());
+        };
+        let Some(trait_) = symbol.as_trait() else {
+            return Ok(());
+        };
+        let trait_ = &self.symbols.get(trait_);
+        let methods = &trait_.methods;
+        let bad_method = methods
+            .iter()
+            .map(|m| self.symbols.get(*m))
+            .find(|m| m.is_static());
+        match bad_method {
+            Some(m) => Err(DiagnosticKind::NotObjectSafe {
+                trait_name: trait_.name.clone(),
+                method_name: m.name.clone(),
+            }),
+            None => Ok(()),
         }
     }
 }
