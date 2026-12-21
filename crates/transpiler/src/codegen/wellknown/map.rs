@@ -58,7 +58,9 @@ fn map_type_cast(
     match (expected, got) {
         (true, true) | (false, false) => expr,
         (true, false) => panic!(),
-        (false, true) => expr.map(|e| method_call(e, "$toMap", vec![]).into()),
+        (false, true) => {
+            expr.map(|e| method_call(ident_from_str("$"), "lightMapToMap", vec![e]).into())
+        }
     }
 }
 

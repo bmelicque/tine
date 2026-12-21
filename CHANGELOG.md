@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Fixed behavior for non-called methods
 - Fixed syntax highlight for markup and type params
+- Reduced bundle size for `Map`
 
 ## [0.3.1] - 2026-12-09
 
