@@ -43,9 +43,15 @@ struct Circle {
 
 ## Writing a function that accepts any implementer
 
-A trait name can currently be used directly as a parameter type, meaning "anything that implements this trait":
+A trait name can currently be used directly as a type, meaning "anything that implements this trait".
+
+This feature can be used anywhere a type annotation or type definition is expected.
 
 ```tine
+// For variable type annotations
+let shape: Shaped = getRandomShape()
+
+// For function params or return type
 fn totalArea(shapes: Shaped[]) -> float {
     let mut total = 0.0
     for shape in shapes {
@@ -53,11 +59,18 @@ fn totalArea(shapes: Shaped[]) -> float {
     }
     total
 }
+
+// In type definitions
+struct BoxedShape {
+    inner: Shaped
+}
 ```
 
 `totalArea` works for an array mixing `Rectangle`s and `Circle`s (and anything else satisfying `Shaped`), without needing to know about either concrete type.
 
-This exact syntax — reusing the trait name in place of a type — is one of the things most likely to change as generics and trait bounds are fleshed out further, so don't be surprised if a future version of Tine asks you to spell this differently.
+### Object safety
+
+Since traits as types need the runtime to know about methods on an object, traits that require static methods cannot be used this way.
 
 ## Deriving traits automatically
 

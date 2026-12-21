@@ -55,20 +55,13 @@ impl TypeChecker {
             return None;
         };
 
-        if let Some((symbol, ty)) = self.find_field(object_ty, field.as_str()) {
-            return Some(self.visit_member_access(object, symbol, field, ty).into());
+        if let Some(symbol) = self.find_field(object_ty, field.as_str()) {
+            let member = self.visit_member_access(object, object_ty, field, symbol);
+            return Some(member.into());
         }
 
         if let Some(result) = self.find_method(object_ty, field.as_str(), |m| !m.is_static()) {
-            return match result {
-                Ok((symbol, ty)) => {
-                    Some(self.visit_method_access(object, symbol, field, ty).into())
-                }
-                Err(kind) => {
-                    self.error(kind, loc);
-                    None
-                }
-            };
+            return self.visit_method_access(object, object_ty, field, result);
         }
 
         let member = field.as_str().to_string();
@@ -77,66 +70,83 @@ impl TypeChecker {
         None
     }
 
-    fn visit_member_access(
+    pub fn visit_member_access(
         &mut self,
         object: Option<ir::Expression>,
-        symbol: MemberSymbolId,
-        field: ast::Identifier,
-        ty: types::TypeId,
+        object_type: types::TypeId,
+        field_ident: ast::Identifier,
+        field_symbol: MemberSymbolId,
     ) -> ir::MemberExpression {
-        self.read_symbol(symbol, field.loc);
-        if !self.is_visible((symbol).into()) {
-            let name = field.text.clone();
+        let host_type = self.deref_reactive(object_type);
+        let member_type = self.symbol_type_id(field_symbol);
+        let ty = self.types.instantiate_member(member_type, host_type);
+
+        self.read_symbol(field_symbol, field_ident.loc);
+        if !self.is_visible((field_symbol).into()) {
+            let name = field_ident.text.clone();
             let error = DiagnosticKind::FieldIsPrivate(name);
-            self.error(error, field.loc);
+            self.error(error, field_ident.loc);
         }
+
         let loc = match &object {
-            Some(o) => Location::merge(o.loc(), field.loc),
-            None => field.loc,
+            Some(o) => Location::merge(o.loc(), field_ident.loc),
+            None => field_ident.loc,
         };
+
         ir::MemberExpression {
             loc,
             object: object.map(Box::new),
             ty,
-            member: (field.loc, symbol),
+            member: (field_ident.loc, field_symbol),
         }
     }
 
-    fn visit_method_access(
+    pub fn visit_method_access(
         &mut self,
         object: Option<ir::Expression>,
-        symbol: MethodSymbolId,
-        field: ast::Identifier,
-        ty: types::TypeId,
-    ) -> ir::MethodExpression {
+        object_type: types::TypeId,
+        method_ident: ast::Identifier,
+        symbol_result: Result<MethodSymbolId, DiagnosticKind>,
+    ) -> Option<ir::Expression> {
+        let sym = match symbol_result {
+            Ok(sym) => sym,
+            Err(kind) => {
+                self.error(kind, method_ident.loc);
+                return None;
+            }
+        };
+
+        self.read_symbol(sym, method_ident.loc);
+
+        let host_type = self.deref_reactive(object_type);
+        let member_type = self.symbol_type_id(sym);
+        let ty = self.types.instantiate_member(member_type, host_type);
+
         let object_mutability = match &object {
             Some(o) => self.is_mutable(o),
             None => self.mutable_this,
         };
-        let is_method_mutating = self.symbols.get(symbol).is_mutating();
+        let is_method_mutating = self.symbols.get(sym).is_mutating();
         if is_method_mutating && object_mutability == Some(false) {
-            self.error(DiagnosticKind::MutatingMethodOnImmutable, field.loc);
+            self.error(DiagnosticKind::MutatingMethodOnImmutable, method_ident.loc);
         }
-        if !self.is_visible(symbol.into()) {
-            let error = DiagnosticKind::MethodIsPrivate(field.text.clone());
-            self.error(error, field.loc);
+        if !self.is_visible(sym.into()) {
+            let error = DiagnosticKind::MethodIsPrivate(method_ident.text.clone());
+            self.error(error, method_ident.loc);
         }
-
-        // This error will be removed later if actually called
-        self.error(DiagnosticKind::NonCalledMethod, field.loc);
 
         let loc = match &object {
-            Some(o) => Location::merge(o.loc(), field.loc),
-            None => field.loc,
+            Some(o) => Location::merge(o.loc(), method_ident.loc),
+            None => method_ident.loc,
         };
 
-        ir::MethodExpression {
+        Some(ir::Expression::Method(ir::MethodExpression {
             loc,
             host: object.map(Box::new),
             ty,
-            method: (field.loc, symbol),
-            args: vec![],
-        }
+            method: (method_ident.loc, sym),
+            args: None,
+        }))
     }
 
     pub fn visit_tuple_indexing(
@@ -179,19 +189,14 @@ impl TypeChecker {
 
     pub fn get_struct_symbol(&self, mut ty: types::TypeId) -> Option<&StructSymbol> {
         while let types::Type::Ref(r) = self.resolve(ty) {
-            ty = r.inner
+            ty = r.target
         }
         self.symbols.find::<StructSymbolId, _>(|s| s.ty == ty)
     }
 
     fn get_object_ty(&self, object: &Option<ir::Expression>) -> Option<types::TypeId> {
-        use types::Type::*;
         match object {
-            Some(o) => match self.resolve(o.ty()) {
-                Signal(t) => Some(t.inner),
-                Listener(t) => Some(t.inner),
-                _ => Some(o.ty()),
-            },
+            Some(o) => Some(self.deref_reactive(o.ty())),
             None => self.this_type(),
         }
     }

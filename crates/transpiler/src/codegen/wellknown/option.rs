@@ -86,9 +86,9 @@ fn option_is_none(gen: &mut CodeGenerator, expr: ir::MethodExpression) -> Expres
     }
 }
 
-fn option_default(gen: &mut CodeGenerator, mut expr: ir::MethodExpression) -> ExpressionResult {
+fn option_default(gen: &mut CodeGenerator, expr: ir::MethodExpression) -> ExpressionResult {
     let host = gen.handle_host(expr.host, false);
-    let arg = gen.handle_expression(expr.args.remove(0));
+    let arg = gen.handle_expression(expr.args.unwrap().remove(0));
     let prelim_stmts = vec![host.prelim_stmts, arg.prelim_stmts].concat();
     let expr = match can_option_be_optimized(gen, expr.ty) {
         true => bin_expr(host.expr, swc::BinaryOp::NullishCoalescing, arg.expr).into(),
@@ -97,9 +97,9 @@ fn option_default(gen: &mut CodeGenerator, mut expr: ir::MethodExpression) -> Ex
     ExpressionResult { prelim_stmts, expr }
 }
 
-fn option_map(gen: &mut CodeGenerator, mut expr: ir::MethodExpression) -> ExpressionResult {
+fn option_map(gen: &mut CodeGenerator, expr: ir::MethodExpression) -> ExpressionResult {
     let host = gen.handle_host(expr.host, false);
-    let callback = gen.handle_expression(expr.args.remove(0));
+    let callback = gen.handle_expression(expr.args.unwrap().remove(0));
     let prelim_stmts = vec![host.prelim_stmts, callback.prelim_stmts].concat();
     let expr = match can_option_be_optimized(gen, expr.ty) {
         true => call(callback.expr, vec![host.expr]).into(),
@@ -174,12 +174,12 @@ fn can_option_be_optimized(gen: &mut CodeGenerator, type_: types::TypeId) -> boo
     use types::Type::*;
     let option_type = gen.types.well_known("Option");
     let some_type = match gen.resolve(type_) {
-        Ref(r) if r.inner == option_type => r.args[0],
+        Ref(r) if r.target == option_type => r.own_args[0],
         // This catches generic options and traits
         _ => return false,
     };
     match gen.resolve(some_type) {
-        Ref(r) if r.inner == option_type => false,
+        Ref(r) if r.target == option_type => false,
         Enum(e) if e.id == option_type => false,
         _ => true,
     }

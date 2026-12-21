@@ -68,6 +68,11 @@ impl Substitutions {
         match (g, c) {
             (Param(p), _) => self.unify_param_with_type(tc, p, concrete),
             (Ref(type_ref), _) => self.unify_ref_with_type(tc, generic, type_ref, concrete, loc),
+            (Trait(_), Ref(_)) => {
+                if !tc.can_be_coerced_into(concrete, generic, true) {
+                    self.push_mismatched(generic, concrete);
+                }
+            }
             (_, Ref(type_ref)) => self.unify_type_with_ref(tc, generic, concrete, type_ref, loc),
             // TODO: (type, param)
             (Function(e), Function(a)) => {
@@ -79,12 +84,6 @@ impl Substitutions {
                     self.unify(tc, *e, *a, loc);
                 }
                 self.unify(tc, e.return_type, a.return_type, loc);
-            }
-            (Listener(e), Listener(a)) => {
-                self.unify(tc, e.inner, a.inner, loc);
-            }
-            (Signal(e), Signal(a)) => {
-                self.unify(tc, e.inner, a.inner, loc);
             }
             (Tuple(e), Tuple(a)) => {
                 if e.elements.len() != a.elements.len() {
@@ -135,17 +134,17 @@ impl Substitutions {
             return;
         };
 
-        if concrete.inner != generic.inner {
+        if concrete.target != generic.target {
             // getting here when comparing different traits, or a trait with a
             // concrete type
             return;
         }
 
-        if concrete.args.len() != generic.args.len() {
+        if concrete.own_args.len() != generic.own_args.len() {
             self.push_mismatched(generic_id, concrete_id);
             return;
         }
-        for (a, b) in generic.args.into_iter().zip(concrete.args) {
+        for (a, b) in generic.own_args.into_iter().zip(concrete.own_args) {
             self.unify(tc, a, b, loc);
         }
     }
@@ -164,7 +163,7 @@ impl Substitutions {
         }
         let generic = tc.resolve(generic_id);
         let params = generic.as_params().unwrap_or(&[]);
-        let args = concrete.args;
+        let args = concrete.own_args;
         if params.len() != args.len() {
             self.push_mismatched(generic_id, concrete_id);
             return;
@@ -184,7 +183,7 @@ impl Substitutions {
                 if args.is_empty() {
                     e.id
                 } else {
-                    store.add(TypeRef { inner: e.id, args })
+                    store.add(TypeRef::new(e.id, args))
                 }
             }
             Float => to,
@@ -196,31 +195,27 @@ impl Substitutions {
             }
             Generic(g) => {
                 let args = self.resolve_params(&g.params);
-                store.add(TypeRef { inner: to, args })
+                store.add(TypeRef::new(to, args))
             }
             Integer => to,
-            Listener(mut l) => {
-                l.inner = self.apply(store, l.inner);
-                store.add(l)
-            }
             Param(p) => *self.table.get(&p).unwrap_or(&to),
             Placeholder(_) => to,
             Ref(mut r) => {
-                r.args = r.args.into_iter().map(|a| self.apply(store, a)).collect();
+                r.own_args = r
+                    .own_args
+                    .into_iter()
+                    .map(|a| self.apply(store, a))
+                    .collect();
                 store.add(r)
             }
             SelfType => to,
-            Signal(mut s) => {
-                s.inner = self.apply(store, s.inner);
-                store.add(s)
-            }
             String => to,
             Struct(s) => {
                 let args = self.resolve_params(&s.params);
                 if args.is_empty() {
                     s.id
                 } else {
-                    store.add(TypeRef { inner: s.id, args })
+                    store.add(TypeRef::new(s.id, args))
                 }
             }
             Trait(t) => {
@@ -228,7 +223,7 @@ impl Substitutions {
                 if args.is_empty() {
                     to
                 } else {
-                    store.add(TypeRef { inner: to, args })
+                    store.add(TypeRef::new(to, args))
                 }
             }
             Tuple(mut t) => {

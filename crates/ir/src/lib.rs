@@ -17,6 +17,11 @@ pub use walk::*;
 pub struct Program {
     pub statements: Vec<Statement>,
 }
+impl Program {
+    pub fn walk(&self) -> impl Iterator<Item = Node<'_>> {
+        self.statements.iter().map(|s| s.walk()).flatten()
+    }
+}
 
 #[derive(Debug)]
 pub enum Node<'a> {

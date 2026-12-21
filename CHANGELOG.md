@@ -4,6 +4,18 @@ All meaningful changes to this project will be written here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
+## [0.3.2] - 2026-12-21
+
+### Added
+
+- Added object safety for dynamic trait objects
+
+### Fixed
+
+- Fixed behavior for non-called methods
+- Fixed syntax highlight for markup and type params
+- Reduced bundle size for `Map`
+
 ## [0.3.1] - 2026-12-09
 
 ### Added

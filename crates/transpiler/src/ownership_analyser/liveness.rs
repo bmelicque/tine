@@ -249,7 +249,9 @@ fn visit_expr(expr: &ir::Expression, ctx: Ctx, out: &mut UseSites) {
         Member(m) => visit_maybe_boxed_expr(&m.object, ctx, out),
         Method(m) => {
             visit_maybe_boxed_expr(&m.host, ctx, out);
-            visit_expr_list(&m.args, ctx, out);
+            if let Some(args) = &m.args {
+                visit_expr_list(args, ctx, out);
+            }
         }
         Binary(b) => {
             visit_expr(&b.left, ctx, out);

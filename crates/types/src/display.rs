@@ -1,6 +1,8 @@
 use crate::{
     store::TypeStore,
-    types::{StructType, TraitMethod, TraitType, Type, TypeId, TypeParam, TypeRef},
+    types::{
+        EnumType, StructType, TraitMethod, TraitType, Type, TypeId, TypeParam, TypeRef, Variant,
+    },
 };
 
 pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
@@ -13,12 +15,7 @@ pub fn display_type(store: &TypeStore, ty: TypeId) -> String {
 pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
     match &store.get(ty) {
         Type::Boolean => "bool".into(),
-        Type::Enum(t) => t
-            .variants
-            .iter()
-            .map(|variant| format!("{}({})", variant.name, display_type(store, variant.def)))
-            .collect::<Vec<_>>()
-            .join(" | "),
+        Type::Enum(t) => display_enum_type(store, t),
         Type::Float => "float".into(),
         Type::Function(t) => {
             let params = display_params(store, &t.params);
@@ -26,17 +23,11 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
             format!("fn({}){}", params, return_type)
         }
         Type::Generic(_) => "generic".into(),
-        Type::Listener(t) => {
-            format!("Computed<{}>", display_type(store, t.inner))
-        }
         Type::Integer => "int".into(),
         Type::Param(t) => display_type_param(store, t),
         Type::Placeholder(_) => "{unknown}".into(),
         Type::Ref(t) => display_type_ref(store, t),
         Type::SelfType => "Self".into(),
-        Type::Signal(t) => {
-            format!("${}", display_type(store, t.inner))
-        }
         Type::String => "str".into(),
         Type::Struct(t) => display_struct_type(store, t),
         Type::Trait(t) => display_trait(store, t),
@@ -52,6 +43,26 @@ pub fn display_raw_type(store: &TypeStore, ty: TypeId) -> String {
         Type::Unit => "()".into(),
         Type::Unknown => "unknown".into(),
     }
+}
+
+fn display_enum_type(store: &TypeStore, e: &EnumType) -> String {
+    e.variants
+        .iter()
+        .map(|variant| display_variant(store, variant))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+fn display_variant(store: &TypeStore, v: &Variant) -> String {
+    if v.args.is_empty() {
+        return v.name.clone();
+    }
+    let subtypes = v
+        .args
+        .iter()
+        .map(|a| display_type(store, *a))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("{}({})", v.name.clone(), subtypes)
 }
 
 fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {
@@ -71,18 +82,19 @@ fn display_type_param(store: &TypeStore, t: &TypeParam) -> String {
 }
 
 fn display_type_ref(store: &TypeStore, t: &TypeRef) -> String {
-    if t.inner == TypeStore::ARRAY {
-        return format!("{}[]", display_type(store, t.args[0]));
+    if t.target == store.well_known("Array") {
+        assert_eq!(t.own_args.len(), 1);
+        return format!("{}[]", display_type(store, t.own_args[0]));
     }
-    if t.inner == store.well_known("Result") {
-        assert_eq!(t.args.len(), 2);
-        let ok = display_type(store, t.args[0]);
-        let error = display_type(store, t.args[1]);
+    if t.target == store.well_known("Result") {
+        assert_eq!(t.own_args.len(), 2);
+        let ok = display_type(store, t.own_args[0]);
+        let error = display_type(store, t.own_args[1]);
         return format!("{error}!{ok}");
     }
 
-    let args = display_type_args(store, &t.args);
-    format!("{}{}", display_type(store, t.inner), args)
+    let args = display_type_args(store, &t.own_args);
+    format!("{}{}", display_type(store, t.target), args)
 }
 fn display_type_args(store: &TypeStore, args: &[TypeId]) -> String {
     if args.len() == 0 {

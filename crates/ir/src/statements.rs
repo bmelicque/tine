@@ -78,6 +78,14 @@ impl FunctionName {
         }
     }
 }
+impl Into<SymbolId> for FunctionName {
+    fn into(self) -> SymbolId {
+        match self {
+            Self::Function(f) => f.into(),
+            Self::StaticMethod(m) => m.into(),
+        }
+    }
+}
 
 impl Into<FunctionExpression> for FunctionDefinition {
     fn into(self) -> FunctionExpression {

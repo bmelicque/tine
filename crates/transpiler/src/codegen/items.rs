@@ -70,14 +70,7 @@ impl CodeGenerator<'_, '_> {
 
     fn handle_top_level_function(&mut self, node: ir::FunctionDefinition) -> swc::ModuleItem {
         match node.name.1 {
-            ir::FunctionName::Function(f) => {
-                let name = &self.symbols.get(f).name;
-                swc::ModuleItem::from(swc::FnDecl {
-                    ident: safe_ident_from_str(name),
-                    declare: false,
-                    function: Box::new(self.handle_function(node.params, node.body)),
-                })
-            }
+            ir::FunctionName::Function(f) => self.handle_regular_function(node, f).into(),
             ir::FunctionName::StaticMethod(m) => self.handle_static_method(node, m).into(),
         }
     }

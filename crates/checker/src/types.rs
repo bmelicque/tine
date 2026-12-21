@@ -2,8 +2,6 @@ use tine_ast as ast;
 use tine_common::diagnostics::DiagnosticKind;
 use tine_types::{store::TypeStore, types};
 
-use crate::substitutions::Substitutions;
-
 use super::TypeChecker;
 
 impl TypeChecker {
@@ -23,10 +21,7 @@ impl TypeChecker {
         let element = node
             .element
             .map_or(TypeStore::UNKNOWN, |e| self.visit_type(*e));
-        self.intern(types::TypeRef {
-            inner: TypeStore::ARRAY,
-            args: vec![element],
-        })
+        self.types.to_array(element)
     }
 
     pub(super) fn visit_function_type(&mut self, node: ast::FunctionType) -> types::TypeId {
@@ -50,11 +45,7 @@ impl TypeChecker {
     pub fn visit_map_type(&mut self, node: ast::MapType) -> types::TypeId {
         let key = self.visit_type_option(node.key);
         let value = self.visit_type_option(node.value);
-        let symbol = self.builtin_symbol("Map").unwrap();
-        self.intern(types::TypeRef {
-            inner: symbol.ty(),
-            args: vec![key, value],
-        })
+        self.types.to_map(key, value)
     }
 
     pub fn visit_named_type(&mut self, node: ast::NamedType) -> types::TypeId {
@@ -84,15 +75,19 @@ impl TypeChecker {
 
     fn visit_type_ref(&mut self, node: ast::NamedType, ty: types::TypeId) -> types::TypeId {
         let type_ = self.resolve(ty);
+        if let Err(kind) = self.check_object_safety(ty) {
+            self.error(kind, node.loc);
+        }
         let params = type_.as_params().unwrap_or(&[]);
         let arity = params.len();
         let arg_count = node.args.as_ref().map_or(0, |a| a.len());
-        if arg_count > arity {
+        if arg_count != arity {
             let error = DiagnosticKind::ArgumentCountMismatch {
                 expected: arity,
                 got: arg_count,
             };
             self.error(error, node.loc);
+            return TypeStore::UNKNOWN;
         }
 
         let args = node
@@ -102,12 +97,12 @@ impl TypeChecker {
             .take(arity)
             .map(|arg| self.visit_type(arg))
             .collect::<Vec<_>>();
-        Substitutions::with_initial(params, &args).apply(&mut self.types, ty)
+        self.types.instantiate(ty, &args)
     }
 
     pub fn visit_option_type(&mut self, node: ast::OptionType) -> types::TypeId {
         let some = self.visit_type_option(node.base);
-        self.option_type(some)
+        self.types.to_option(some)
     }
 
     pub fn visit_result_type(&mut self, node: ast::ResultType) -> types::TypeId {
@@ -131,18 +126,47 @@ impl TypeChecker {
     fn visit_type_option(&mut self, node: Option<Box<ast::Type>>) -> types::TypeId {
         match node {
             Some(t) => self.visit_type(*t),
-            None => self.new_type_placeholder().id,
+            None => self.types.add_new_placeholder(None),
+        }
+    }
+
+    /// Check whether a trait is 'object safe'.
+    ///
+    /// This means the trait contains no static method, so it can be used as a
+    /// type in any position. Traits containing static methods can only be used
+    /// as type constraints for generics.
+    fn check_object_safety(&self, type_: types::TypeId) -> Result<(), DiagnosticKind> {
+        let Some(symbol) = self.resolve_type_symbol(type_) else {
+            return Ok(());
+        };
+        let Some(trait_) = symbol.as_trait() else {
+            return Ok(());
+        };
+        let trait_ = &self.symbols.get(trait_);
+        let methods = &trait_.methods;
+        let bad_method = methods
+            .iter()
+            .map(|m| self.symbols.get(*m))
+            .find(|m| m.is_static());
+        match bad_method {
+            Some(m) => Err(DiagnosticKind::NotObjectSafe {
+                trait_name: trait_.name.clone(),
+                method_name: m.name.clone(),
+            }),
+            None => Ok(()),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::utils::Ast;
+
     use super::*;
     use tine_ast as ast;
     use tine_common::locations::Location;
     use tine_symbols::symbols::*;
-    use tine_types::types::Type;
+    use tine_types::types::{Type, TypeRef};
 
     #[test]
     fn test_visit_array_type() {
@@ -162,10 +186,10 @@ mod tests {
         let result = checker.resolve(result);
         assert_eq!(
             result,
-            Type::Ref(types::TypeRef {
-                inner: TypeStore::ARRAY,
-                args: vec![TypeStore::INTEGER]
-            })
+            Type::Ref(TypeRef::new(
+                checker.types.well_known("Array"),
+                vec![TypeStore::INTEGER]
+            ))
         );
     }
 
@@ -237,10 +261,10 @@ mod tests {
         let symbol = checker.builtin_symbol("Map").unwrap();
         assert_eq!(
             result,
-            Type::Ref(types::TypeRef {
-                inner: symbol.ty(),
-                args: vec![TypeStore::STRING, TypeStore::INTEGER,]
-            })
+            Type::Ref(TypeRef::new(
+                symbol.ty(),
+                vec![TypeStore::STRING, TypeStore::INTEGER,]
+            ))
         );
     }
 
@@ -276,6 +300,20 @@ mod tests {
     }
 
     #[test]
+    fn test_visit_type_ref() {
+        let mut checker = TypeChecker::new();
+        let node = Ast::type_ref("Option", Some(vec![Ast::identifier("int").into()]));
+        let result = checker.visit_named_type(node);
+        assert_eq!(
+            checker.resolve(result),
+            Type::Ref(TypeRef::new(
+                checker.types.well_known("Option"),
+                vec![TypeStore::INTEGER]
+            ))
+        )
+    }
+
+    #[test]
     fn test_visit_option_type() {
         let mut checker = TypeChecker::new();
         let option_type = ast::OptionType {
@@ -290,7 +328,7 @@ mod tests {
         };
 
         let result = checker.visit_option_type(option_type);
-        assert_eq!(result, checker.option_type(TypeStore::INTEGER));
+        assert_eq!(result, checker.types.to_option(TypeStore::INTEGER));
     }
 
     #[test]

@@ -52,10 +52,11 @@ impl CodeGenerator<'_, '_> {
 
 #[cfg(test)]
 mod tests {
+    use crate::codegen::utils::mock_generator;
+
     use super::*;
     use swc_ecma_ast as swc;
-    use tine_checker::TypeChecker;
-    use tine_common::{locations::Location, module_path::ModulePath};
+    use tine_common::locations::Location;
     use tine_types::store::TypeStore;
 
     fn mock_expr() -> ir::Expression {
@@ -81,14 +82,6 @@ mod tests {
             alternate: if with_alt { Some(mock_block()) } else { None },
             ty: TypeStore::UNKNOWN,
         }
-    }
-
-    fn mock_generator() -> CodeGenerator<'static, 'static> {
-        let tc = TypeChecker::new();
-        let (types, symbols) = tc.unbox();
-        let types = Box::leak(Box::new(types));
-        let symbols = Box::leak(Box::new(symbols));
-        CodeGenerator::new(ModulePath::Virtual("".to_string()), types, symbols)
     }
 
     #[test]

@@ -134,7 +134,6 @@ pub enum DiagnosticKind {
     MixedConcreteAndGenericTypeArgs,
     MutatingMethodOnImmutable,
     NegativeTupleIndex,
-    NonCalledMethod,
     NonExhaustiveMatch {
         missing: Vec<String>,
     },
@@ -149,6 +148,10 @@ pub enum DiagnosticKind {
     NotImplemented,
     NotIterable {
         type_name: String,
+    },
+    NotObjectSafe {
+        trait_name: String,
+        method_name: String,
     },
     PubMut,
     RefutablePatternExpected,
@@ -320,7 +323,6 @@ impl Display for DiagnosticKind {
             Self::MixedConcreteAndGenericTypeArgs => write!(f ,"mixed concrete type args with non-concrete types"),
             Self::MutatingMethodOnImmutable => write!(f, "invalid method call: this method is mutating but the object it was called from is immutable"),
             Self::NegativeTupleIndex => write!(f, "tuple index cannot be negative"),
-            Self::NonCalledMethod => write!(f, "method is not called"),
             Self::NonExhaustiveMatch { missing } => {
                 write!(f, "missing match arms {}", list(missing))
             }
@@ -341,6 +343,9 @@ impl Display for DiagnosticKind {
             }
             Self::StaticMutMethod => {
                 write!(f, "methods cannot be both static and mutating")
+            }
+            Self::NotObjectSafe { trait_name, method_name } => {
+                write!(f, "trait `{trait_name}` cannot be used as a type because method `{method_name}` is static")
             }
             Self::PubMut => write!(f, "cannot declare variables that are both public and mutable"),
             Self::TooManyParams { expected, got } => {

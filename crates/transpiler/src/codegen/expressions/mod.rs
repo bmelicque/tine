@@ -1,8 +1,10 @@
 mod binary;
 mod block;
+mod bound_expressions;
 mod call;
 mod dom;
 mod ifs;
+mod structs;
 mod unary;
 mod utils;
 
@@ -19,11 +21,8 @@ use crate::{
 };
 use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
-use tine_checker::substitutions::Substitutions;
-use tine_common::locations::Location;
 use tine_ir::{self as ir, Typed};
 use tine_symbols::symbols::*;
-use tine_types::types;
 
 pub struct ExpressionResult {
     /// All the the statements needed to be ran before actually evaluating the expression
@@ -129,30 +128,15 @@ impl CodeGenerator<'_, '_> {
     }
 
     fn handle_function_expression(&mut self, node: ir::FunctionExpression) -> swc::ArrowExpr {
-        let swc_params = self.function_params_to_swc(node.params);
+        let type_params = self.get_type_params(node.ty);
+        let params = self.handle_function_params(type_params, node.params);
         let swc_body = self.handle_block_stmt(node.body).into();
 
         swc::ArrowExpr {
-            params: swc_params,
+            params,
             body: Box::new(swc_body),
             ..Default::default()
         }
-    }
-
-    pub fn function_params_to_swc(
-        &mut self,
-        params: Vec<(Location, VariableSymbolId)>,
-    ) -> Vec<swc::Pat> {
-        params
-            .into_iter()
-            .map(|param| {
-                let name = &self.symbols.get(param.1).name;
-                swc::Pat::Ident(swc::BindingIdent {
-                    id: safe_ident_from_str(name),
-                    type_ann: None,
-                })
-            })
-            .collect()
     }
 
     pub fn handle_identifier(&mut self, node: ir::Identifier) -> swc::Expr {
@@ -300,8 +284,16 @@ impl CodeGenerator<'_, '_> {
             prop,
         };
 
+        if node.args.is_none() {
+            return ExpressionResult {
+                prelim_stmts: obj_result.prelim_stmts,
+                expr: enclosed_method(callee),
+            };
+        }
+
         let args_results = node
             .args
+            .unwrap()
             .into_iter()
             .map(|a| self.handle_expression(a))
             .collect::<Vec<_>>();
@@ -334,7 +326,7 @@ impl CodeGenerator<'_, '_> {
                 expr: swc::Expr::This(swc::ThisExpr { span: DUMMY_SP }),
             };
         };
-        let is_reactive = self.resolve(node.ty()).is_reactive();
+        let is_reactive = self.types.is_reactive(node.ty());
         let result = self.handle_expression(*node);
         let expr = match is_reactive {
             true => call(
@@ -358,84 +350,6 @@ impl CodeGenerator<'_, '_> {
         }
     }
 
-    fn handle_simple_struct(&mut self, node: ir::StructExpression) -> ExpressionResult {
-        let constructor_name = self.make_constructor(node.ty, node.constructor.1.into());
-        let expected_members = &self.symbols.get(node.constructor.1).members;
-        let (prelim_stmts, args) = self.handle_struct_like_body(node, expected_members);
-        let expr = swc::Expr::New(swc::NewExpr {
-            callee: Box::new(constructor_name),
-            args: Some(args.into_iter().map(Into::into).collect()),
-            ..Default::default()
-        });
-
-        ExpressionResult { prelim_stmts, expr }
-    }
-
-    fn handle_struct_like_body(
-        &mut self,
-        node: ir::StructExpression,
-        expected: &[MemberSymbolId],
-    ) -> (Vec<swc::Stmt>, Vec<swc::Expr>) {
-        let mut order = expected
-            .into_iter()
-            .map(|s| {
-                let name = self.symbol_name(*s);
-                node.fields
-                    .iter()
-                    .enumerate()
-                    .find(|(_, f)| &self.symbols.get(f.name.1).name == name)
-                    .unwrap()
-                    .0
-            })
-            .collect::<Vec<_>>();
-
-        let results = node
-            .fields
-            .into_iter()
-            .map(|field| self.handle_expression(field.value))
-            .collect::<Vec<_>>();
-        let (prelim, mut args) = self.extract_all(results);
-
-        for i in 0..args.len() {
-            while order[i] != i {
-                let next = order[i];
-                args.swap(i, next);
-                order.swap(i, next);
-            }
-        }
-        (prelim, args)
-    }
-
-    fn make_constructor(&self, expr_ty: types::TypeId, constructor: TypeSymbolId) -> swc::Expr {
-        let type_args = match self.types.get(expr_ty) {
-            types::Type::Ref(r) => &r.args,
-            _ => &vec![],
-        };
-        let constructor_type = self.symbol_type_id(constructor);
-        let params = match self.types.get(constructor_type).as_params() {
-            Some(p) => p.to_vec(),
-            None => vec![],
-        };
-        let ty_args = Substitutions::with_initial(&params, type_args).into();
-
-        let methods = match constructor {
-            TypeSymbolId::Enum(s) => &self.symbols.get(s).methods,
-            TypeSymbolId::Struct(s) => &self.symbols.get(s).methods,
-            _ => panic!(),
-        };
-
-        let concrete_exists = methods
-            .into_iter()
-            .any(|m| self.symbols.get(*m).owner_args == ty_args);
-
-        if concrete_exists {
-            self.generate_constructor_name(constructor.into(), &ty_args)
-        } else {
-            let name = self.symbol_name(constructor);
-            swc::Expr::Ident(safe_ident_from_str(name))
-        }
-    }
-
     fn handle_type_match(&mut self, expr: ir::TypeMatch) -> ExpressionResult {
         if let Some(matcher) = self.wellknown.type_matches.get(&expr.variant) {
             return matcher(self, *expr.expr).into();
@@ -456,4 +370,29 @@ impl CodeGenerator<'_, '_> {
 
 fn tag(o: swc::Expr) -> swc::Expr {
     member(o, TAG_SYMBOL).into()
+}
+
+fn enclosed_method(expr: swc::MemberExpr) -> swc::Expr {
+    let arguments = swc::ExprOrSpread {
+        spread: Some(DUMMY_SP),
+        expr: Box::new(ident_from_str("arguments").into()),
+    };
+    let stmt = swc::Stmt::Expr(swc::ExprStmt {
+        span: DUMMY_SP,
+        expr: Box::new(swc::Expr::Call(swc::CallExpr {
+            callee: swc::Callee::Expr(Box::new(expr.into())),
+            args: vec![arguments],
+            ..Default::default()
+        })),
+    });
+    swc::Expr::Fn(swc::FnExpr {
+        ident: None,
+        function: Box::new(swc::Function {
+            body: Some(swc::BlockStmt {
+                stmts: vec![stmt],
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+    })
 }

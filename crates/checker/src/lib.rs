@@ -1,7 +1,6 @@
 mod checks;
 mod exhaustiveness;
 mod expressions;
-mod infer;
 mod items;
 mod loader;
 mod patterns;

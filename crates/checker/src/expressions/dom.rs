@@ -111,14 +111,10 @@ impl TypeChecker {
     fn visit_expression_in_element(&mut self, expr: ast::Expression) -> Option<ir::Expression> {
         let expr = self.visit_expression(expr)?;
         let ty = self.resolve(expr.ty());
-        if ty.is_reactive() || ty.is_function() {
+        if self.types.is_signal_or_listener_id(expr.ty()) || ty.is_function() {
             return Some(expr);
         }
-        let deps = self
-            .dependencies(&expr)
-            .filter(|dep| self.symbol_type(dep.symbol).is_reactive())
-            .cloned()
-            .collect::<Vec<_>>();
+        let deps = self.reactive_dependencies(&expr);
         if deps.is_empty() {
             return Some(expr);
         }

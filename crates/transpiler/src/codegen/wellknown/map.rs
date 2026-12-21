@@ -5,7 +5,7 @@ use tine_types::{store::TypeStore, types};
 
 use crate::codegen::{
     expressions::ExpressionResult,
-    utils::{call, ident_from_str, member, method_call},
+    utils::{ident_from_str, member, method_call},
     wellknown::WellknownSymbols,
     CodeGenerator,
 };
@@ -44,7 +44,7 @@ fn new_map(gen: &mut CodeGenerator, expr: ir::CallExpression) -> ExpressionResul
         true => light_constructor(),
         false => regular_constructor(),
     };
-    call(constructor, vec![]).into()
+    method_call(constructor, "new", vec![]).into()
 }
 
 fn map_type_cast(
@@ -58,7 +58,9 @@ fn map_type_cast(
     match (expected, got) {
         (true, true) | (false, false) => expr,
         (true, false) => panic!(),
-        (false, true) => expr.map(|e| method_call(e, "$toMap", vec![]).into()),
+        (false, true) => {
+            expr.map(|e| method_call(ident_from_str("$"), "lightMapToMap", vec![e]).into())
+        }
     }
 }
 
@@ -68,8 +70,8 @@ fn can_map_be_optimized(gen: &mut CodeGenerator, type_: types::TypeId) -> bool {
     let types::Type::Ref(type_) = gen.resolve(type_) else {
         return false;
     };
-    assert_eq!(type_.inner, gen.types.well_known("Map"));
-    let key_type = type_.args[0];
+    assert_eq!(type_.target, gen.types.well_known("Map"));
+    let key_type = type_.own_args[0];
     match key_type {
         TypeStore::BOOLEAN | TypeStore::FLOAT | TypeStore::INTEGER | TypeStore::STRING => true,
         _ => false,

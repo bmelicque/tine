@@ -20,9 +20,7 @@ pub fn check_signals_module(module: ModuleId, tc: &mut TypeChecker) {
 
 fn register_state_symbol(tc: &mut TypeChecker) -> FunctionSymbolId {
     let param_type = tc.add_type_param("Type".to_string());
-    let return_type = tc.intern(types::SignalType {
-        inner: param_type.id,
-    });
+    let return_type = tc.types.to_signal(param_type.id);
     let state_type = tc.intern_unique(types::FunctionType {
         params: vec![param_type.id],
         type_params: vec![param_type],
@@ -56,9 +54,7 @@ fn reset() {
 
 fn register_computed_symbol(tc: &mut TypeChecker) -> FunctionSymbolId {
     let param_type = tc.add_type_param("Type".to_string());
-    let return_type = tc.intern(types::ListenerType {
-        inner: param_type.id,
-    });
+    let return_type = tc.types.to_listener(param_type.id);
     let computed_type = tc.intern_unique(types::FunctionType {
         params: vec![param_type.id],
         return_type,

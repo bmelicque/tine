@@ -37,7 +37,7 @@ impl TypeChecker {
             return None;
         };
         match find_enum_variant(self, &enum_, &variant_segment, segments) {
-            Ok(Some((expr, 0))) => Some(expr),
+            Ok(Some(result)) if result.is_unit => Some(result.constructor),
             Ok(Some(_)) => {
                 self.error(DiagnosticKind::ExpectedValueGotType, enum_.loc);
                 None
@@ -49,7 +49,7 @@ impl TypeChecker {
                 let variant = variant_segment.ident.text;
                 let error = DiagnosticKind::UnknownVariant { enum_name, variant };
                 self.error(error, variant_segment.loc);
-                return None;
+                None
             }
         }
     }
@@ -68,17 +68,19 @@ impl TypeChecker {
         };
 
         if let Ok(expr) = find_enum_variant(self, &enum_, &next_segment, segments.clone()) {
-            if let Some((_, len)) = expr {
-                if len == 0 {
+            return match expr {
+                Some(r) if r.is_unit => {
                     self.error(DiagnosticKind::ExpectedTypeGotValue, enum_.loc);
-                    return None;
+                    None
                 }
-            }
-            return expr.map(|e| e.0);
+                Some(r) => Some(r.constructor),
+                None => None,
+            };
         }
 
         segments.push_front(next_segment);
-        self.visit_static_method_path(enum_.ty, segments)
+        let host = enum_.symbol.as_type_symbol_id().unwrap();
+        self.visit_static_method_path(host, enum_.ty, segments)
     }
 
     fn visit_enum_path_in_struct(&mut self, enum_: ir::Identifier) -> Option<ir::Expression> {
@@ -87,12 +89,16 @@ impl TypeChecker {
     }
 }
 
+struct FindVariantResult {
+    constructor: ir::Expression,
+    is_unit: bool,
+}
 fn find_enum_variant(
     tc: &mut TypeChecker,
     enum_ident: &ir::Identifier,
     variant_segment: &ast::PathSegment,
     mut segments: VecDeque<ast::PathSegment>,
-) -> Result<Option<(ir::Expression, usize)>, ()> {
+) -> Result<Option<FindVariantResult>, ()> {
     let sym = enum_ident.symbol.as_enum().unwrap();
     let symbol = tc.symbols.get(sym);
     let variant = symbol
@@ -113,11 +119,85 @@ fn find_enum_variant(
     tc.symbols.get_mut(variant).access.read(variant_segment.loc);
     let variant_symbol = tc.symbols.get(variant).clone();
 
-    let ty = enum_ident.ty;
-    let id = ir::Expression::Identifier(ir::Identifier {
+    let ty = if variant_symbol.body.is_empty() {
+        enum_ident.ty
+    } else {
+        let host_args = tc.types.get_args(enum_ident.ty);
+        tc.types.add_host_args(variant_symbol.ty, &host_args)
+    };
+    let constructor = ir::Expression::Identifier(ir::Identifier {
         ty,
         loc: Location::merge(enum_ident.loc, variant_segment.loc),
         symbol: variant.into(),
     });
-    Ok(Some((id, variant_symbol.body.len())))
+    Ok(Some(FindVariantResult {
+        constructor,
+        is_unit: variant_symbol.body.is_empty(),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use tine_ir::Typed;
+
+    use crate::utils::Ast;
+
+    use super::*;
+
+    #[test]
+    fn test_unit_variant() {
+        let node = Ast::path_expression(vec![
+            Ast::path_segment("Option", None),
+            Ast::path_segment("None", None),
+        ]);
+
+        let mut tc = TypeChecker::new();
+        let result = tc
+            .visit_path_expression(node, PathContext::Expr)
+            .expect("expected checking to go smoothly");
+
+        let type_ = tc
+            .resolve(result.ty())
+            .as_ref()
+            .cloned()
+            .expect("expected a type ref");
+
+        let option_type = tc.types.well_known("Option");
+        assert_eq!(type_.target, option_type);
+        assert!(type_.host_args.is_empty());
+        assert_eq!(type_.own_args.len(), 1);
+    }
+
+    #[test]
+    fn test_variant_with_arg() {
+        let node = Ast::path_expression(vec![
+            Ast::path_segment("Option", None),
+            Ast::path_segment("Some", None),
+        ]);
+
+        let mut tc = TypeChecker::new();
+        let result = tc
+            .visit_path_expression(node, PathContext::Call)
+            .expect("expected checking to go smoothly");
+
+        let type_ = tc
+            .resolve(result.ty())
+            .as_ref()
+            .cloned()
+            .expect("expected a type ref");
+
+        assert_eq!(type_.host_args.len(), 1);
+        assert!(type_.own_args.is_empty());
+
+        let target = tc
+            .resolve(type_.target)
+            .as_function()
+            .cloned()
+            .expect("expected a function type");
+
+        assert!(target.type_params.is_empty());
+        assert_eq!(target.params.len(), 1);
+        let option_type = tc.types.well_known("Option");
+        assert_eq!(target.return_type, option_type);
+    }
 }

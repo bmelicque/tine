@@ -12,10 +12,8 @@ pub enum Type {
     Integer,
     Param(TypeParam), // Represents a generic type parameter
     Placeholder(Placeholder),
-    Listener(ListenerType),
     Ref(TypeRef),
     SelfType, // Represents the current type in a method context
-    Signal(SignalType),
     String,
     Struct(StructType),
     Trait(TraitType),
@@ -59,12 +57,6 @@ impl Type {
             _ => None,
         }
     }
-    pub fn as_array(&self) -> Option<&TypeRef> {
-        match self {
-            Self::Ref(t) if t.inner == TypeStore::ARRAY => Some(t),
-            _ => None,
-        }
-    }
 
     pub fn as_tuple(&self) -> Option<&TupleType> {
         match self {
@@ -84,22 +76,6 @@ impl Type {
         match self {
             Self::Placeholder(t) => Some(t),
             _ => None,
-        }
-    }
-
-    /// Get a reactive's inner value
-    pub fn unwrapped(&self) -> Option<TypeId> {
-        match self {
-            Self::Listener(l) => Some(l.inner),
-            Self::Signal(s) => Some(s.inner),
-            _ => None,
-        }
-    }
-
-    pub fn is_reactive(&self) -> bool {
-        match self {
-            Self::Listener(_) | Self::Signal(_) => true,
-            _ => false,
         }
     }
 
@@ -165,11 +141,11 @@ impl Into<Type> for EnumType {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Variant {
     pub name: String,
-    pub def: TypeId,
+    pub args: Vec<TypeId>,
 }
 impl Variant {
-    pub fn new(name: String, def: TypeId) -> Self {
-        Self { name, def }
+    pub fn new(name: String, args: Vec<TypeId>) -> Self {
+        Self { name, args }
     }
 }
 
@@ -195,6 +171,11 @@ pub struct TypeParam {
 impl Into<Type> for TypeParam {
     fn into(self) -> Type {
         Type::Param(self)
+    }
+}
+impl TypeParam {
+    pub fn has_constraints(&self) -> bool {
+        self.constraints.as_ref().map_or(false, |c| c.len() > 0)
     }
 }
 
@@ -231,39 +212,23 @@ impl Into<Type> for GenericDef {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TypeRef {
-    pub inner: TypeId,
-    pub args: Vec<TypeId>,
+    pub target: TypeId,
+    pub own_args: Vec<TypeId>,
+    // (param, arg) pairs
+    pub host_args: Vec<(TypeId, TypeId)>,
 }
 impl TypeRef {
-    pub fn new(inner: TypeId, args: Vec<TypeId>) -> Self {
-        Self { inner, args }
+    pub fn new(target: TypeId, own_args: Vec<TypeId>) -> Self {
+        Self {
+            target,
+            own_args,
+            host_args: vec![],
+        }
     }
 }
 impl Into<Type> for TypeRef {
     fn into(self) -> Type {
         Type::Ref(self)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SignalType {
-    pub inner: TypeId,
-}
-
-impl Into<Type> for SignalType {
-    fn into(self) -> Type {
-        Type::Signal(self)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ListenerType {
-    pub inner: TypeId,
-}
-
-impl Into<Type> for ListenerType {
-    fn into(self) -> Type {
-        Type::Listener(self)
     }
 }
 
@@ -309,9 +274,13 @@ impl Into<Type> for TraitType {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TraitMethod {
-    pub self_type: Option<TypeParam>,
     pub name: String,
     pub def: TypeId,
+}
+impl TraitMethod {
+    pub fn new(name: String, def: TypeId) -> Self {
+        Self { name, def }
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
@@ -325,6 +294,14 @@ impl TupleType {
             .get(index)
             .copied()
             .unwrap_or(TypeStore::UNKNOWN)
+    }
+}
+impl From<Vec<TypeId>> for TupleType {
+    fn from(elements: Vec<TypeId>) -> Self {
+        Self {
+            params: vec![],
+            elements,
+        }
     }
 }
 impl Into<Type> for TupleType {

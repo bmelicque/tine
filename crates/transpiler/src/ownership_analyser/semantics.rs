@@ -19,7 +19,8 @@ impl SemanticsChecker<'_, '_> {
         use types::Type::*;
         let ty = self.types.get(ty);
         match ty {
-            Boolean | Float | Integer | String | Signal(_) | Listener(_) | Function(_) => true,
+            Boolean | Float | Integer | String | Function(_) => true,
+            Ref(r) => self.types.is_signal_or_listener_id(r.target),
             _ => false,
         }
     }

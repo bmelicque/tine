@@ -59,7 +59,7 @@ impl CodeGenerator<'_, '_> {
     fn handle_eq(&mut self, node: ir::BinaryExpression) -> ExpressionResult {
         use types::Type::*;
         match self.types.get(node.ty) {
-            Ref(r) if r.inner == TypeStore::ARRAY => self.handle_array_eq(node),
+            Ref(r) if self.types.is_array_id(r.target) => self.handle_array_eq(node),
             Tuple(_) => self.handle_array_eq(node),
             _ => self.handle_simple_bin(node, swc::BinaryOp::EqEqEq),
         }
@@ -77,7 +77,9 @@ impl CodeGenerator<'_, '_> {
     fn handle_neq(&mut self, node: ir::BinaryExpression) -> ExpressionResult {
         use types::Type::*;
         match self.types.get(node.ty) {
-            Ref(r) if r.inner == TypeStore::ARRAY => self.handle_array_eq(node).map(logical_not),
+            Ref(r) if self.types.is_array_id(r.target) => {
+                self.handle_array_eq(node).map(logical_not)
+            }
             Tuple(_) => self.handle_array_eq(node).map(logical_not),
             _ => self.handle_simple_bin(node, swc::BinaryOp::NotEqEq),
         }

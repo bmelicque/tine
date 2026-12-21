@@ -62,10 +62,6 @@ impl TypeChecker {
 
     fn get_method_signature(&self, symbol: symbols::MethodSymbolId) -> types::TraitMethod {
         let symbol = self.symbols.get(symbol);
-        types::TraitMethod {
-            self_type: None,
-            name: symbol.name.clone(),
-            def: symbol.ty,
-        }
+        types::TraitMethod::new(symbol.name.clone(), symbol.ty)
     }
 }

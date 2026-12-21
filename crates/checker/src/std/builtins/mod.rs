@@ -2,7 +2,10 @@ mod array;
 mod json;
 
 use tine_symbols::symbols::*;
-use tine_types::{store::TypeStore, types};
+use tine_types::{
+    store::TypeStore,
+    types::{self, FunctionType},
+};
 
 use crate::TypeChecker;
 
@@ -57,20 +60,7 @@ impl TypeChecker {
         let params = resolved.as_params().unwrap();
         assert_eq!(params.len(), 1);
         let some_type = params[0].id;
-        let some_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: some_type,
-            ..Default::default()
-        });
-        let some = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Some".into(),
-            owner: enum_id,
-            body: vec![some_arg],
-            ty,
-            ..Default::default()
-        });
+        let some = self.variant_with_arg(enum_id, ty, "Some", some_type);
 
         let none = self.insert::<VariantSymbolId>(VariantSymbol {
             name: "None".into(),
@@ -94,17 +84,6 @@ impl TypeChecker {
         });
         self.add_method(enum_id, "map", vec![map_type], &["f"], map_type_param.id);
     }
-    pub fn option_type(&mut self, some: types::TypeId) -> types::TypeId {
-        let option = self
-            .symbols
-            .find::<EnumSymbolId, _>(|e| &e.name == "Option")
-            .unwrap()
-            .ty;
-        self.intern(types::TypeRef {
-            inner: option,
-            args: vec![some],
-        })
-    }
 
     fn result_builtin(&mut self) {
         let ty = self.types.well_known("Result");
@@ -119,52 +98,51 @@ impl TypeChecker {
         let params = resolved.as_params().unwrap();
         assert_eq!(params.len(), 2);
         let ok_type = params[0].id;
-        let ok_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: ok_type,
-            ..Default::default()
-        });
-        let ok = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Ok".into(),
-            owner: enum_id,
-            body: vec![ok_arg],
-            ty,
-            ..Default::default()
-        });
+        let ok = self.variant_with_arg(enum_id, ty, "Ok", ok_type);
 
         let error_type = params[1].id;
-        let error_arg = self.insert::<MemberSymbolId>(MemberSymbol {
-            name: format!("_0"),
-            public: true,
-            owner: enum_id.into(),
-            ty: error_type,
-            ..Default::default()
-        });
-        let error = self.insert::<VariantSymbolId>(VariantSymbol {
-            name: "Error".into(),
-            owner: enum_id,
-            body: vec![error_arg],
-            ty,
-            ..Default::default()
-        });
+        let error = self.variant_with_arg(enum_id, ty, "Error", error_type);
 
         let enum_ = self.symbols.get_mut(enum_id);
         enum_.variants = vec![ok, error];
 
         self.add_method(enum_id, "isOk", vec![], &[], TypeStore::BOOLEAN);
-        let ok_option = self.option_type(ok_type);
+        let ok_option = self.types.to_option(ok_type);
         self.add_method(enum_id, "asOk", vec![], &[], ok_option);
         self.add_method(enum_id, "isError", vec![], &[], TypeStore::BOOLEAN);
-        let error_option = self.option_type(error_type);
+        let error_option = self.types.to_option(error_type);
         self.add_method(enum_id, "asError", vec![], &[], error_option);
     }
     pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
         let result = self.types.well_known("Result");
-        self.intern(types::TypeRef {
-            inner: result,
-            args: vec![ok, error],
+        self.intern(types::TypeRef::new(result, vec![ok, error]))
+    }
+
+    fn variant_with_arg(
+        &mut self,
+        enum_id: EnumSymbolId,
+        enum_type: types::TypeId,
+        variant_name: &str,
+        arg_type: types::TypeId,
+    ) -> VariantSymbolId {
+        let some_arg = self.insert::<MemberSymbolId>(MemberSymbol {
+            name: format!("_0"),
+            public: true,
+            owner: enum_id.into(),
+            ty: arg_type,
+            ..Default::default()
+        });
+        let some_variant_type = self.intern(FunctionType {
+            type_params: vec![],
+            params: vec![arg_type],
+            return_type: enum_type,
+        });
+        self.insert::<VariantSymbolId>(VariantSymbol {
+            name: variant_name.into(),
+            owner: enum_id,
+            body: vec![some_arg],
+            ty: some_variant_type,
+            ..Default::default()
         })
     }
 
@@ -184,7 +162,7 @@ impl TypeChecker {
 
         self.add_static_method(map_symbol, "new", vec![], &[], map_type_id);
 
-        let return_type = self.option_type(value_id);
+        let return_type = self.types.to_option(value_id);
         self.add_method(map_symbol, "get", vec![key_id], &["key"], return_type);
 
         self.add_method(
@@ -203,10 +181,7 @@ impl TypeChecker {
             .find::<StructSymbolId, _>(|e| &e.name == "Map")
             .unwrap()
             .ty;
-        self.intern(types::TypeRef {
-            inner: map,
-            args: vec![key, value],
-        })
+        self.intern(types::TypeRef::new(map, vec![key, value]))
     }
 
     fn element_builtin(&mut self) {

@@ -257,6 +257,18 @@ where
     }
 }
 
+pub fn member_chain<E>(object: E, props: &[&str]) -> swc::MemberExpr
+where
+    E: Into<swc::Expr>,
+{
+    let mut props = props.into_iter();
+    let mut expr = member(object, props.next().unwrap());
+    for prop in props {
+        expr = member(expr, prop)
+    }
+    expr
+}
+
 pub fn bin_expr<L, R>(left: L, op: swc::BinaryOp, right: R) -> swc::BinExpr
 where
     L: Into<swc::Expr>,
@@ -299,6 +311,16 @@ where
     call(member(host, method), args)
 }
 
+pub fn rest(name: &str) -> swc::RestPat {
+    let ident = ident_from_str(name);
+    swc::RestPat {
+        span: DUMMY_SP,
+        dot3_token: DUMMY_SP,
+        arg: Box::new(ident.into()),
+        type_ann: None,
+    }
+}
+
 pub fn assign(lhs: swc::Expr, op: swc::AssignOp, rhs: swc::Expr) -> swc::AssignExpr {
     let assign_target = match lhs {
         swc::Expr::Ident(i) => swc::SimpleAssignTarget::Ident(i.into()),
@@ -336,4 +358,16 @@ pub fn ident_to_declaration(ident: swc::Ident) -> swc::Stmt {
         }],
         ..Default::default()
     })))
+}
+
+#[cfg(test)]
+pub fn mock_generator() -> CodeGenerator<'static, 'static> {
+    use tine_checker::TypeChecker;
+    use tine_common::module_path::ModulePath;
+
+    let tc = TypeChecker::new();
+    let (types, symbols) = tc.unbox();
+    let types = Box::leak(Box::new(types));
+    let symbols = Box::leak(Box::new(symbols));
+    CodeGenerator::new(ModulePath::Virtual("".to_string()), types, symbols)
 }

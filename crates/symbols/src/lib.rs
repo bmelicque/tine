@@ -14,7 +14,7 @@ pub fn get_type_symbol_id(
     mut ty: TypeId,
 ) -> Option<TypeSymbolId> {
     while let Type::Ref(r) = types.get(ty) {
-        ty = r.inner
+        ty = r.target
     }
     symbols
         .find_id::<StructSymbolId, _>(|s| s.ty == ty)
@@ -32,6 +32,11 @@ pub fn get_type_symbol_id(
         .or_else(|| {
             symbols
                 .find_id::<TraitSymbolId, _>(|s| s.ty == ty)
+                .map(Into::into)
+        })
+        .or_else(|| {
+            symbols
+                .find_id::<TypeAliasSymbolId, _>(|s| s.ty == ty)
                 .map(Into::into)
         })
 }

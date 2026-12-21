@@ -304,9 +304,7 @@ mod tests {
     #[test]
     fn visit_indirect_simple() {
         let mut checker = TypeChecker::new();
-        let ty = checker.intern(types::SignalType {
-            inner: TypeStore::INTEGER,
-        });
+        let ty = checker.types.to_signal(TypeStore::INTEGER);
         let id = checker.symbols.insert::<VariableSymbolId>(VariableSymbol {
             name: "a".to_string(),
             ty,

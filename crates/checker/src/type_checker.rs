@@ -11,7 +11,7 @@ use tine_common::{
 };
 use tine_ir::{self as ir, Typed};
 use tine_parser::ProjectParser;
-use tine_symbols::{symbols::*, table::*};
+use tine_symbols::{get_type_symbol_id, symbols::*, table::*};
 use tine_types::{store::TypeStore, types};
 
 use crate::loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader};
@@ -164,7 +164,6 @@ pub struct TypeChecker {
     pub(crate) this: Vec<types::TypeId>,
     pub(crate) mutable_this: Option<bool>,
     pub(crate) placeholders: HashMap<types::Placeholder, types::TypeId>,
-    pub(crate) placeholder_traits: HashMap<types::Placeholder, Vec<types::TypeId>>,
     pub(crate) binding_expectation: Option<types::TypeId>,
 
     pub(super) loader: Box<dyn ModuleLoader>,
@@ -184,7 +183,6 @@ impl TypeChecker {
             this: vec![],
             mutable_this: None,
             placeholders: HashMap::new(),
-            placeholder_traits: HashMap::new(),
             binding_expectation: None,
 
             loader: Box::new(MockLoader),
@@ -252,16 +250,6 @@ impl TypeChecker {
         }
     }
 
-    pub(crate) fn insert<I>(&mut self, s: I::SymbolKind) -> I
-    where
-        I: SymbolIndex + Clone + Into<SymbolId>,
-    {
-        let name = s.name().to_string();
-        let id: I = self.symbols.insert(s);
-        self.current_scope().bind(name, id.clone().into());
-        id
-    }
-
     pub fn intern(&mut self, ty: impl Into<types::Type>) -> types::TypeId {
         self.types.add(ty.into())
     }
@@ -298,11 +286,14 @@ impl TypeChecker {
         self.types.get(id).clone()
     }
 
-    pub fn auto_deref(&self, id: types::TypeId) -> types::TypeId {
-        match self.resolve(id) {
-            types::Type::Signal(ty) => ty.inner,
-            types::Type::Listener(ty) => ty.inner,
-            _ => id,
+    pub fn deref_reactive(&self, id: types::TypeId) -> types::TypeId {
+        let types::Type::Ref(ty) = self.resolve(id) else {
+            return id;
+        };
+        if self.types.is_signal_or_listener_id(ty.target) {
+            ty.own_args[0]
+        } else {
+            id
         }
     }
 
@@ -350,6 +341,13 @@ impl TypeChecker {
             TypeSymbolId::Primitive(s) => &self.symbols.get(s).methods,
             TypeSymbolId::Struct(s) => &self.symbols.get(s).methods,
             TypeSymbolId::Trait(s) => &self.symbols.get(s).methods,
+            TypeSymbolId::Alias(s) => {
+                let ty = self.symbols.get(s).ty;
+                match get_type_symbol_id(&self.symbols, &self.types, ty) {
+                    Some(s) => self.symbol_methods(s),
+                    None => Box::leak(Box::new([])),
+                }
+            }
         }
     }
     pub fn symbol_methods_mut<'s, S>(&'s mut self, symbol: S) -> &'s mut Vec<MethodSymbolId>
@@ -362,6 +360,13 @@ impl TypeChecker {
             TypeSymbolId::Primitive(s) => &mut self.symbols.get_mut(s).methods,
             TypeSymbolId::Struct(s) => &mut self.symbols.get_mut(s).methods,
             TypeSymbolId::Trait(s) => &mut self.symbols.get_mut(s).methods,
+            TypeSymbolId::Alias(s) => {
+                let ty = self.symbols.get(s).ty;
+                match get_type_symbol_id(&self.symbols, &self.types, ty) {
+                    Some(s) => self.symbol_methods_mut(s),
+                    None => Box::leak(Box::new(vec![])),
+                }
+            }
         }
     }
 
@@ -412,17 +417,17 @@ impl TypeChecker {
             },
 
             (Trait(_), _) => self.check_implements_trait(got_id, expected_id, got_immutable),
-            (Ref(r), _) if matches!(self.types.get(r.inner), Trait(_)) => {
+            (Ref(r), _) if matches!(self.types.get(r.target), Trait(_)) => {
                 self.check_implements_trait(got_id, expected_id, got_immutable)
             }
             (Ref(e), Ref(a)) => {
-                a.args.len() == e.args.len()
-                    && e.args
+                a.own_args.len() == e.own_args.len()
+                    && e.own_args
                         .iter()
-                        .zip(&a.args)
+                        .zip(&a.own_args)
                         .all(|(e, a)| self.can_be_coerced_into(*a, *e, got_immutable))
             }
-            (e, Ref(a)) if e.is_generic() => a.inner == expected_id,
+            (e, Ref(a)) if e.is_generic() => a.target == expected_id,
             (Float, Integer) => true,
 
             (Function(expected), Function(actual)) => {
@@ -477,7 +482,7 @@ impl TypeChecker {
     pub fn infer_symbol_type(&mut self, id: SymbolId) {
         let ty = self.symbol_type_id(id);
         let defined_at = self.symbols.get_symbol(id).defined_at();
-        let Some(inferred) = self.infer(ty) else {
+        let Ok(inferred) = self.types.infer(ty) else {
             self.error(DiagnosticKind::CannotInferType, defined_at);
             return;
         };
@@ -532,14 +537,6 @@ impl TypeChecker {
         }
     }
 
-    pub(crate) fn cancel_diag<F>(&mut self, predicate: F)
-    where
-        F: Fn(&Diagnostic) -> bool,
-    {
-        let diagnostics = self.diagnostics.entry(self.current_module).or_default();
-        diagnostics.retain(|diag| !predicate(diag));
-    }
-
     pub fn get_symbol_id(&self, name: &str) -> Option<SymbolId> {
         self.scopes
             .iter()
@@ -564,7 +561,7 @@ impl TypeChecker {
     /// generic alias).
     pub fn resolve_type_symbol(&self, mut ty: types::TypeId) -> Option<TypeSymbolId> {
         while let types::Type::Ref(r) = self.resolve(ty) {
-            ty = r.inner
+            ty = r.target
         }
         self.symbols
             .find_id::<StructSymbolId, _>(|s| s.ty == ty)
@@ -572,6 +569,11 @@ impl TypeChecker {
             .or_else(|| {
                 self.symbols
                     .find_id::<EnumSymbolId, _>(|s| s.ty == ty)
+                    .map(Into::into)
+            })
+            .or_else(|| {
+                self.symbols
+                    .find_id::<TraitSymbolId, _>(|s| s.ty == ty)
                     .map(Into::into)
             })
             .or_else(|| {
@@ -607,6 +609,16 @@ impl TypeChecker {
                     !symbol.defined_at().is_within(expr.loc())
                 }),
         )
+    }
+
+    pub fn reactive_dependencies(&self, expr: &ir::Expression) -> Vec<ir::Identifier> {
+        self.dependencies(&expr)
+            .filter(|dep| {
+                self.types
+                    .is_signal_or_listener_id(self.symbol_type_id(dep.symbol))
+            })
+            .cloned()
+            .collect::<Vec<_>>()
     }
 
     pub(super) fn find_export(&self, module: ModuleId, name: &str) -> Option<SymbolId> {

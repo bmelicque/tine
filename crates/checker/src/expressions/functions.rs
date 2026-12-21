@@ -61,7 +61,7 @@ impl TypeChecker {
             .iter()
             .map(|v| self.symbol_type_id(*v))
             .collect();
-        let return_type = return_type.unwrap_or(self.new_type_placeholder().id);
+        let return_type = return_type.unwrap_or(self.types.add_new_placeholder(None));
         let ty = self.intern(types::FunctionType {
             type_params: vec![],
             params,
@@ -88,7 +88,7 @@ impl TypeChecker {
         let name = node.name?;
         let ty = match node.type_annotation {
             Some(ty) => self.visit_type(ty),
-            None => self.new_type_placeholder().id,
+            None => self.types.add_new_placeholder(None),
         };
         let id = self.symbols.insert::<VariableSymbolId>(VariableSymbol {
             name: name.as_str().into(),
