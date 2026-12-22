@@ -19,6 +19,18 @@ pub struct NamedType {
     pub name: Identifier,
     pub args: Option<Vec<Type>>,
 }
+impl NamedType {
+    pub fn has_args(&self) -> bool {
+        self.args.as_ref().map_or(false, |a| !a.is_empty())
+    }
+
+    pub fn args(&self) -> &[Type] {
+        match self.args.as_ref() {
+            Some(args) => args,
+            None => &[],
+        }
+    }
+}
 impl From<Identifier> for NamedType {
     fn from(name: Identifier) -> Self {
         Self {

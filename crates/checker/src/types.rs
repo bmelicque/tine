@@ -63,6 +63,7 @@ impl TypeChecker {
             "int" => return TypeStore::INTEGER,
             "str" => return TypeStore::STRING,
             "void" => return TypeStore::UNIT,
+            "Self" => return self.visit_self_type(node),
             _ => {}
         }
 
@@ -71,6 +72,23 @@ impl TypeChecker {
             return ty;
         }
         self.visit_type_ref(node, ty)
+    }
+
+    fn visit_self_type(&mut self, node: ast::NamedType) -> types::TypeId {
+        let Some(ty) = self.this() else {
+            self.error(DiagnosticKind::NoSelf, node.loc);
+            return TypeStore::UNKNOWN;
+        };
+
+        if node.has_args() {
+            let type_name = "Self".to_string();
+            let got = node.args().len();
+            let kind = DiagnosticKind::TypeTakesNoArguments { type_name, got };
+            self.error(kind, node.loc);
+            return TypeStore::UNKNOWN;
+        }
+
+        ty
     }
 
     fn visit_type_ref(&mut self, node: ast::NamedType, ty: types::TypeId) -> types::TypeId {
