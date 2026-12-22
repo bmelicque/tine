@@ -22,7 +22,7 @@ impl TypeChecker {
         match (object, expr.prop) {
             (object, Some(FieldName(field))) => self.visit_field_access(object, field, expr.loc),
             (object, Some(Index(index))) => self.visit_tuple_indexing(object, index, expr.loc),
-            (None, None) => match self.this_type() {
+            (None, None) => match self.this() {
                 Some(ty) => Some(ir::Expression::This(ir::ThisExpression {
                     loc: expr.loc,
                     ty,
@@ -197,7 +197,7 @@ impl TypeChecker {
     fn get_object_ty(&self, object: &Option<ir::Expression>) -> Option<types::TypeId> {
         match object {
             Some(o) => Some(self.deref_reactive(o.ty())),
-            None => self.this_type(),
+            None => self.this(),
         }
     }
 
