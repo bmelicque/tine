@@ -134,13 +134,13 @@ impl TypeStore {
     }
 
     fn add_eq(&mut self) {
-        let eq_param = self.add_param("T".into(), None);
+        let self_type = self.add(Type::SelfType);
 
         let expected_method_type = self.arena.len() as TypeId;
 
         let eq_method_type = self.add(FunctionType {
-            params: vec![eq_param.id],
-            type_params: vec![eq_param],
+            params: vec![self_type],
+            type_params: vec![],
             return_type: TypeStore::BOOLEAN,
         });
 

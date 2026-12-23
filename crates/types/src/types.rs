@@ -210,19 +210,20 @@ impl Into<Type> for GenericDef {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub struct TypeRef {
     pub target: TypeId,
     pub own_args: Vec<TypeId>,
     // (param, arg) pairs
     pub host_args: Vec<(TypeId, TypeId)>,
+    pub self_type: Option<TypeId>,
 }
 impl TypeRef {
     pub fn new(target: TypeId, own_args: Vec<TypeId>) -> Self {
         Self {
             target,
             own_args,
-            host_args: vec![],
+            ..Default::default()
         }
     }
 }

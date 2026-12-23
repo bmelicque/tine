@@ -46,10 +46,15 @@ impl TypeStore {
             .into_iter()
             .map(|(param, arg)| Ok((param.clone(), self.infer(arg)?)))
             .collect::<Result<Vec<_>, _>>()?;
+        let self_type = match ty.self_type {
+            Some(ty) => Some(self.infer(ty)?),
+            None => None,
+        };
         let ty = self.add(TypeRef {
             target: ty.target,
             own_args,
             host_args,
+            self_type,
         });
         Ok(ty)
     }

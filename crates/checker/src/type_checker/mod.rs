@@ -1,3 +1,5 @@
+pub mod this;
+
 use std::{
     collections::HashMap,
     ops::{Deref, DerefMut},
@@ -90,26 +92,6 @@ impl DerefMut for ScopeGuard<'_> {
     }
 }
 
-pub struct ThisGuard<'a> {
-    pub tc: &'a mut TypeChecker,
-}
-impl Drop for ThisGuard<'_> {
-    fn drop(&mut self) {
-        self.tc.this.pop();
-    }
-}
-impl Deref for ThisGuard<'_> {
-    type Target = TypeChecker;
-    fn deref(&self) -> &Self::Target {
-        &self.tc
-    }
-}
-impl DerefMut for ThisGuard<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.tc
-    }
-}
-
 pub struct BindingGuard<'a> {
     previous: Option<types::TypeId>,
     pub tc: &'a mut TypeChecker,
@@ -161,7 +143,7 @@ pub struct TypeChecker {
     /// the project.
     pub symbols: SymbolTable,
     pub(crate) scopes: Vec<Scope>,
-    pub(crate) this: Vec<types::TypeId>,
+    this: Option<types::TypeId>,
     pub(crate) mutable_this: Option<bool>,
     pub(crate) placeholders: HashMap<types::Placeholder, types::TypeId>,
     pub(crate) binding_expectation: Option<types::TypeId>,
@@ -180,7 +162,7 @@ impl TypeChecker {
             types: TypeStore::new(),
             symbols: SymbolTable::default(),
             scopes: vec![Scope::new()],
-            this: vec![],
+            this: None,
             mutable_this: None,
             placeholders: HashMap::new(),
             binding_expectation: None,
@@ -494,13 +476,6 @@ impl TypeChecker {
         let previous = self.binding_expectation;
         self.binding_expectation = Some(expected);
         BindingGuard { tc: self, previous }
-    }
-    pub fn with_this(&mut self, this: types::TypeId) -> ThisGuard<'_> {
-        self.this.push(this);
-        ThisGuard { tc: self }
-    }
-    pub(crate) fn this_type(&self) -> Option<types::TypeId> {
-        self.this.last().map(|t| *t)
     }
 
     pub fn with_this_mutability(&mut self, mutable: bool) -> MutableThisGuard<'_> {

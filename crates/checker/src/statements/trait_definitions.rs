@@ -24,8 +24,11 @@ impl TypeChecker {
             ..Default::default()
         });
 
-        let (methods, type_params) =
-            self.visit_trait_methods(symbol_id.into(), node.params, node.methods);
+        let (methods, type_params) = {
+            let this = self.intern(types::Type::SelfType);
+            let mut self_ = self.with_this(this);
+            self_.visit_trait_methods(symbol_id.into(), node.params, node.methods)
+        };
 
         let trait_methods = methods
             .iter()

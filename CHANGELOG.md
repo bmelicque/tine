@@ -4,6 +4,16 @@ All meaningful changes to this project will be written here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
+## Unrealeased
+
+### Added
+
+- Added `Self` type and made it 'not safe' for trait objects
+
+### Changed
+
+- Changed `Eq` trait to replace type param with `Self` type
+
 ## [0.3.2] - 2026-12-21
 
 ### Added

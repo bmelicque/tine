@@ -138,6 +138,7 @@ pub enum DiagnosticKind {
         missing: Vec<String>,
     },
     NonReactiveExpression,
+    NoSelf,
     NotCallable {
         type_name: String,
     },
@@ -166,6 +167,10 @@ pub enum DiagnosticKind {
         trait_name: String,
     },
     TypeDoesNotMatchHint,
+    TypeTakesNoArguments {
+        type_name: String,
+        got: usize,
+    },
     UnexpectedCallback {
         expected: String,
     },
@@ -327,6 +332,7 @@ impl Display for DiagnosticKind {
                 write!(f, "missing match arms {}", list(missing))
             }
             Self::NonReactiveExpression => write!(f, "expected a reactive expression"),
+            Self::NoSelf=>write!(f, "cannot use `Self` type outside of a struct definition, enum definition, trait or `impl` block"),
             Self::NotCallable { type_name } => {
                 write!(f, "type `{}` cannot be called", type_name)
             }
@@ -356,6 +362,9 @@ impl Display for DiagnosticKind {
                 write!(f, "type `{}` is expected to implement trait `{}` but does not", type_name, trait_name)
             }
             Self::TypeDoesNotMatchHint => write!(f, "type does not match hint"),
+            Self::TypeTakesNoArguments { type_name, got } => {
+                write!(f, "type `{type_name}` takes no arguments, got {got}")
+            }
             Self::UnexpectedCallback { expected } => {
                 write!(f, "expected type `{}` but got a callback", expected)
             }

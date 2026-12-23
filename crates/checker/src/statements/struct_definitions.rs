@@ -33,15 +33,16 @@ impl TypeChecker {
         let (fields, method_nodes) = split_struct_body(body);
         let (mut self_, type_params) = self.with_type_params(node.params);
 
-        // Fields
         let this = self_.declare_temporary_type(&name, &type_params);
+        let mut self_ = self_.with_this(this);
+
+        // Fields
         let members = self_.visit_struct_definition_fields(fields, owner_id.into());
         let ty = self_.get_struct_type(&members, type_params, this);
         self_.symbols.get_mut(owner_id).ty = ty;
         self_.types.add_alias(ty, name.text);
 
         // Methods (shallow)
-        let mut self_ = self_.with_this(ty);
         let methods =
             self_.infer_method_symbols(&method_nodes, owner_id.into(), &SubstitutionTable::new());
         let symbol = self_.symbols.get_mut(owner_id);
