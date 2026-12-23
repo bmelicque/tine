@@ -28,7 +28,11 @@ impl TypeChecker {
 
         expected_methods.into_iter().all(|expected| {
             got_methods.iter().any(|got| {
-                self.check_method_matches((*got, &got_host_args), (expected, &expected_host_args))
+                self.check_method_matches(
+                    (*got, &got_host_args),
+                    (expected, &expected_host_args),
+                    got_id,
+                )
             })
         })
     }
@@ -64,6 +68,7 @@ impl TypeChecker {
         &mut self,
         got: (MethodSymbolId, &HostSubstitutions),
         expected: (MethodSymbolId, &HostSubstitutions),
+        self_type: TypeId,
     ) -> bool {
         if self.symbol_name(got.0) != self.symbol_name(expected.0) {
             return false;
@@ -78,6 +83,7 @@ impl TypeChecker {
 
         let expected_type = types.instantiate(expected_type, &[]);
         let expected_type = types.add_host_args(expected_type, &expected.1);
+        let expected_type = types.set_self_type(expected_type, Some(self_type));
         let expected_type = types.monomorphize(expected_type);
 
         if !types.unify(got_type, expected_type).is_ok() {
