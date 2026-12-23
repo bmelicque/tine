@@ -34,15 +34,29 @@ impl TypeStore {
         };
         match self.get(type_) {
             Type::Ref(r) => self.add(TypeRef {
-                target: r.target,
-                own_args: r.own_args.clone(),
                 host_args,
+                ..r.clone()
             }),
             _ => self.add(TypeRef {
                 target: type_,
-                own_args: vec![],
                 host_args,
+                ..Default::default()
             }),
+        }
+    }
+
+    pub fn set_self_type(&mut self, type_: TypeId, self_type: Option<TypeId>) -> TypeId {
+        match (self.get(type_), self_type) {
+            (Type::Ref(r), _) => self.add(TypeRef {
+                self_type,
+                ..r.clone()
+            }),
+            (_, Some(self_type)) => self.add(TypeRef {
+                target: type_,
+                self_type: Some(self_type),
+                ..Default::default()
+            }),
+            (_, None) => type_,
         }
     }
 

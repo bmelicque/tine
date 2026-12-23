@@ -21,6 +21,10 @@ impl TypeStore {
         for (param, &arg) in own_params.into_iter().zip(&r.own_args) {
             substitutions.insert(param.id, arg);
         }
+        if let Some(self_type) = r.self_type {
+            let key = self.add(Type::SelfType);
+            substitutions.insert(key, self_type);
+        }
         self.apply(r.target, &substitutions)
     }
 
@@ -28,14 +32,13 @@ impl TypeStore {
         use crate::types::Type::*;
         let ty = self.get(type_id).clone();
         match ty {
-            Boolean | Float | Placeholder(_) | Integer | SelfType | String | Unit | Unknown => {
-                type_id
-            }
+            Boolean | Float | Placeholder(_) | Integer | String | Unit | Unknown => type_id,
             Enum(ty) => self.apply_enum(ty, substitutions),
             Function(ty) => self.apply_function(ty, substitutions),
             Generic(ty) => self.apply(ty.def, substitutions),
             Param(ty) => self.apply_param(ty, substitutions),
             Ref(ty) => self.apply_ref(ty, substitutions),
+            SelfType => self.apply_self_type(substitutions),
             Struct(ty) => self.apply_struct(ty, substitutions),
             Trait(ty) => self.apply_trait(ty, substitutions),
             Tuple(ty) => self.apply_tuple(ty, substitutions),
@@ -103,6 +106,9 @@ impl TypeStore {
     }
 
     fn apply_ref(&mut self, mut ty: TypeRef, substitutions: &Substitutions) -> TypeId {
+        if let Some(self_type) = &mut ty.self_type {
+            *self_type = self.apply(*self_type, substitutions)
+        }
         for host_arg in &mut ty.host_args {
             host_arg.1 = self.apply(host_arg.1, substitutions);
         }
@@ -110,6 +116,11 @@ impl TypeStore {
             *own_arg = self.apply(*own_arg, substitutions);
         }
         self.monomorphize_ref(ty)
+    }
+
+    fn apply_self_type(&mut self, substitutions: &Substitutions) -> TypeId {
+        let key = self.add(Type::SelfType);
+        substitutions.get(&key).copied().unwrap_or(key)
     }
 
     fn apply_struct(&mut self, ty: StructType, substitutions: &Substitutions) -> TypeId {
@@ -193,11 +204,7 @@ mod tests {
             ..Default::default()
         });
 
-        let instance = store.add(TypeRef {
-            target: struct_type,
-            own_args: vec![TypeStore::INTEGER],
-            host_args: vec![],
-        });
+        let instance = store.add(TypeRef::new(struct_type, vec![TypeStore::INTEGER]));
 
         let result = store.monomorphize(instance);
         let struct_ = store
@@ -217,16 +224,18 @@ mod tests {
 
         let host_param = store.add_param("T".into(), None);
         let method_param = store.add_param("U".into(), None);
+        let return_type = store.add(Type::SelfType);
         let method_type = store.add(FunctionType {
             type_params: vec![method_param.clone()],
             params: vec![host_param.id, method_param.id],
-            return_type: TypeStore::UNIT,
+            return_type: return_type,
         });
 
         let instance = store.add(TypeRef {
             target: method_type,
             own_args: vec![TypeStore::INTEGER],
             host_args: vec![(host_param.id, TypeStore::STRING)],
+            self_type: Some(TypeStore::INTEGER),
         });
 
         let result = store.monomorphize(instance);
@@ -240,5 +249,6 @@ mod tests {
         assert_eq!(function.params.len(), 2);
         assert_eq!(function.params[0], TypeStore::STRING);
         assert_eq!(function.params[1], TypeStore::INTEGER);
+        assert_eq!(function.return_type, TypeStore::INTEGER);
     }
 }

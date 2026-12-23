@@ -253,7 +253,7 @@ mod tests {
             Type::Ref(TypeRef {
                 target: tc.types.well_known("Option"),
                 own_args: vec![TypeStore::INTEGER],
-                host_args: vec![]
+                ..Default::default()
             }),
         );
     }
