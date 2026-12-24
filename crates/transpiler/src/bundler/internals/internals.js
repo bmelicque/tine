@@ -141,6 +141,10 @@ export class Json {
 	}
 
 	get(field) {
+		return this.data.hasOwnProperty(field) ? Option.Some(this.data[field]) : Option.None();
+	}
+
+	getValue(field) {
 		return this.data.hasOwnProperty(field) ? Option.Some(new Json(this.data[field])) : Option.None();
 	}
 }
