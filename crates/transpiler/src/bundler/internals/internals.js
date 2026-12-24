@@ -56,7 +56,7 @@ export class Option {
 	}
 
 	map(f) {
-		return this.$tag === 1 ? Option.Some(f(this._0)) : Option.None();
+		return this.$tag === 1 ? f(this._0) : undefined;
 	}
 }
 
@@ -91,11 +91,11 @@ export class Result {
 	}
 
 	asOk() {
-		return this.$tag === 0 ? Option.Some(this._0) : Option.None();
+		return this.$tag === 0 ? this._0 : undefined;
 	}
 
 	asError() {
-		return this.$tag === 1 ? Option.Some(this._0) : Option.None();
+		return this.$tag === 1 ? this._0 : undefined;
 	}
 }
 
@@ -114,38 +114,36 @@ export class Json {
 	}
 
 	asBool() {
-		return typeof this.data === "boolean" ? Option.Some(this.data) : Option.None();
+		return typeof this.data === "boolean" ? this.data : undefined;
 	}
 
 	asInt() {
-		return Number.isInteger(this.data) ? Option.Some(this.data) : Option.None();
+		return Number.isInteger(this.data) ? this.data : undefined;
 	}
 
 	asFloat() {
-		return typeof this.data === "number" ? Option.Some(this.data) : Option.None();
+		return typeof this.data === "number" ? this.data : undefined;
 	}
 
 	asStr() {
-		return typeof this.data === "string" ? Option.Some(this.data) : Option.None();
+		return typeof this.data === "string" ? this.data : undefined;
 	}
 
 	asArray() {
-		if (!Array.isArray(this.data)) return Option.None();
-		const data = this.data.map((value) => new Json(value));
-		return Option.Some(data);
+		return Array.isArray(this.data) ? this.data.map((value) => new Json(value)) : undefined;
 	}
 
 	asObject() {
 		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
-		return isObject ? Option.Some(new Json(this.data)) : Option.None();
+		return isObject ? new Json(this.data) : undefined;
 	}
 
 	get(field) {
-		return this.data.hasOwnProperty(field) ? Option.Some(this.data[field]) : Option.None();
+		return this.data.hasOwnProperty(field) ? this.data[field] : undefined;
 	}
 
 	getValue(field) {
-		return this.data.hasOwnProperty(field) ? Option.Some(new Json(this.data[field])) : Option.None();
+		return this.data.hasOwnProperty(field) ? new Json(this.data[field]) : undefined;
 	}
 }
 

@@ -6,7 +6,7 @@ use tine_types::{store::TypeStore, types};
 use crate::codegen::{
     expressions::ExpressionResult,
     utils::{ident_from_str, member, method_call},
-    wellknown::WellknownSymbols,
+    wellknown::{option::maybe_wrap_option, WellknownSymbols},
     CodeGenerator,
 };
 
@@ -27,6 +27,9 @@ impl WellknownSymbols {
             .copied()
             .expect("expected `Map.new` method to exist");
         self.calls.insert(new_method.into(), new_map);
+
+        self.register_method(symbols, &map_symbol.methods, "get", maybe_wrap_option);
+        self.register_method(symbols, &map_symbol.methods, "remove", maybe_wrap_option);
 
         self.type_casts.insert(map_symbol_id.into(), map_type_cast);
     }

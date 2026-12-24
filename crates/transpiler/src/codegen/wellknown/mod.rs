@@ -1,5 +1,6 @@
 mod map;
 mod option;
+mod result;
 
 use std::collections::HashMap;
 use swc_common::DUMMY_SP;
@@ -46,6 +47,7 @@ impl WellknownSymbols {
         self.functions(symbols);
 
         self.option(symbols);
+        self.result(symbols);
         self.map(symbols);
         self.json(symbols);
 

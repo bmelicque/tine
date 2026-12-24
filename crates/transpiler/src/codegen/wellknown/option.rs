@@ -6,7 +6,7 @@ use tine_types::types;
 use crate::codegen::{
     expressions::ExpressionResult,
     statements::types::enums::TAG_SYMBOL,
-    utils::{bin_expr, call, ident_from_str, member, method_call, number, undefined},
+    utils::{bin_expr, call, ident_from_str, member, member_chain, method_call, number, undefined},
     wellknown::WellknownSymbols,
     CodeGenerator,
 };
@@ -132,6 +132,19 @@ fn type_match_none(gen: &mut CodeGenerator, expr: ir::Expression) -> swc::Expr {
             number(0.),
         )),
     }
+}
+
+pub fn maybe_wrap_option(
+    gen: &mut CodeGenerator,
+    method: ir::MethodExpression,
+) -> ExpressionResult {
+    let wrap = !can_option_be_optimized(gen, method.ty);
+    let mut expr = gen.handle_method(method);
+    if wrap {
+        let object = member_chain(ident_from_str("$"), &["Option", "$wrap"]);
+        expr.expr = call(object, vec![expr.expr]).into()
+    }
+    expr
 }
 
 fn option_type_cast(
