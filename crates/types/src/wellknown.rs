@@ -20,6 +20,7 @@ impl TypeStore {
         self.add_option();
         self.add_result();
         self.add_json();
+        self.add_from_json();
         self.add_eq();
         self.add_hash();
         self.add_map();
@@ -131,6 +132,25 @@ impl TypeStore {
         let id = self.add_unique(StructType::default());
         self.add_alias(id, "JsonObject".to_string());
         self.well_known.insert("JsonObject".into(), id);
+    }
+
+    fn add_from_json(&mut self) {
+        let self_type = self.add(Type::SelfType);
+        let method = self.add(FunctionType {
+            type_params: vec![],
+            params: vec![TypeStore::STRING],
+            return_type: self_type,
+        });
+
+        let id = self.add(TraitType {
+            methods: vec![TraitMethod {
+                name: "fromJson".into(),
+                def: method,
+            }],
+            ..Default::default()
+        });
+        self.add_alias(id, "FromJson".to_string());
+        self.well_known.insert("FromJson".into(), id);
     }
 
     fn add_eq(&mut self) {

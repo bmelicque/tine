@@ -261,7 +261,7 @@ impl StructField {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub struct TraitType {
     pub params: Vec<TypeParam>,
     pub methods: Vec<TraitMethod>,

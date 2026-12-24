@@ -25,6 +25,7 @@ impl TypeChecker {
         self.log_builtin();
         self.eq_trait();
         self.hash_trait();
+        self.from_json_trait();
     }
 
     fn primitive_builtin(&mut self, name: &str, ty: types::TypeId) {
@@ -255,6 +256,32 @@ impl TypeChecker {
             param_names: vec![],
             ty: method_type.def,
             receiver: MethodReceiverKind::Immutable,
+            ..Default::default()
+        });
+
+        self.symbol_methods_mut(trait_id).push(method_id);
+    }
+
+    fn from_json_trait(&mut self) {
+        let ty = self.types.well_known("FromJson");
+        let trait_id = self.insert::<TraitSymbolId>(TraitSymbol {
+            name: "FromJson".into(),
+            public: true,
+            ty,
+            ..Default::default()
+        });
+
+        let ty = self.resolve(ty);
+        let ty = ty.as_trait().expect("`FromJson` should be a trait");
+        assert_eq!(ty.methods.len(), 1);
+        let method_type = ty.methods[0].clone();
+        let method_id = self.symbols.insert::<MethodSymbolId>(MethodSymbol {
+            name: "fromJson".into(),
+            public: true,
+            owner: trait_id.into(),
+            param_names: vec!["src".into()],
+            ty: method_type.def,
+            receiver: MethodReceiverKind::Static,
             ..Default::default()
         });
 
