@@ -129,13 +129,7 @@ impl TypeChecker {
             return TypeStore::UNKNOWN;
         }
 
-        match self.types.infer(instantiated_return_type) {
-            Ok(ty) => ty,
-            Err(()) => {
-                self.error(DiagnosticKind::CannotInferType, error_loc);
-                TypeStore::UNKNOWN
-            }
-        }
+        instantiated_return_type
     }
 
     /// Check the args like regular expressions.
@@ -247,7 +241,8 @@ mod tests {
             .visit_call_expression(node)
             .expect("expected type check to be ok");
 
-        let result_type = tc.resolve(result.ty());
+        let ty = tc.types.infer(result.ty()).expect("expected type to be ok");
+        let result_type = tc.resolve(ty);
         assert_eq!(
             result_type,
             Type::Ref(TypeRef {

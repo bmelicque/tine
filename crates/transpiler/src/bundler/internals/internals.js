@@ -99,6 +99,9 @@ export class Result {
 	}
 }
 
+export function Ok(_0) { return Result.Ok(_0) }
+export function Error(_0) { return Result.Error(_0) }
+
 export class Json {
 	constructor(data) {
 		this.data = data;
@@ -146,6 +149,8 @@ export class Json {
 		return this.data.hasOwnProperty(field) ? new Json(this.data[field]) : undefined;
 	}
 }
+
+export function parse(src) { return Json.parse(src) }
 
 /**
  * Get the cloned value of given item.

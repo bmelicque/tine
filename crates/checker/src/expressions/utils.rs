@@ -199,9 +199,10 @@ impl TypeChecker {
         got_immutable: bool,
         loc: Location,
     ) {
+        let result = self.types.unify(expected, got);
         let ok = self.can_be_coerced_into(got, expected, got_immutable);
 
-        if !ok {
+        if !ok || result.is_err() {
             let got = self.types.display(got);
             let expected = self.types.display(expected);
             let error = DiagnosticKind::WrongType { expected, got };
@@ -259,11 +260,6 @@ impl TypeChecker {
             return None;
         };
         let expected = self_.types.infer(expected).ok()?;
-        let got = {
-            let mut got = got;
-            self_.infer_back_expression(&mut got);
-            got
-        };
         substitutions.unify(&mut self_, expected, ty, loc);
         Some(got)
     }

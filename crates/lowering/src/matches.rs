@@ -37,7 +37,7 @@ impl Lowerer {
         let loc = Location::merge(arm.0.loc(), arm.1.loc());
         let mut lowered = Lowered::default();
         self.lower_refutable(arm.0, value.clone(), &mut lowered);
-        let body = Block::from(arm.1).statements;
+        let body = Block::from(self.lower_expression(arm.1)).statements;
         LoweredArm {
             loc,
             ty,
