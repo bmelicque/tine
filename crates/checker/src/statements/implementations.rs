@@ -412,7 +412,7 @@ mod tests {
         let mut checker = TypeChecker::new();
         let node = ast::MethodDefinition {
             return_type: Some(ast::Type::Named(
-                ast::Identifier::new("int".into(), Location::dummy()).into(),
+                ast::Identifier::new("int", Location::dummy()).into(),
             )),
             ..Default::default()
         };

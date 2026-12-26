@@ -94,7 +94,7 @@ fn derive_match_arms(body: &Option<Vec<EnumItem>>, loc: Location) -> Option<Vec<
         .collect::<Vec<_>>();
     arms.push(MatchArm {
         loc,
-        pattern: Some(Box::new(Identifier::new("_".into(), loc).into())),
+        pattern: Some(Box::new(Identifier::new("_", loc).into())),
         expression: Some(Box::new(BooleanLiteral::new(false, loc).into())),
     });
     Some(arms)

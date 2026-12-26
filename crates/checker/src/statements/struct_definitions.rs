@@ -158,11 +158,11 @@ mod tests {
     #[test]
     fn visit_self_ref_method() {
         let mut checker = TypeChecker::new();
-        let name = ast::Identifier::new("Struct".into(), Location::dummy());
+        let name = ast::Identifier::new("Struct", Location::dummy());
         let node = ast::StructDefinition {
             name: Some(name.clone()),
             body: Some(vec![ast::StructItem::Method(ast::MethodDefinition {
-                name: Some(ast::Identifier::new("method".into(), Location::dummy())),
+                name: Some(ast::Identifier::new("method", Location::dummy())),
                 return_type: Some(ast::Type::Named(name.into())),
                 ..Default::default()
             })]),

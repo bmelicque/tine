@@ -240,7 +240,7 @@ mod tests {
     fn dummy_assignment() -> ast::Assignment {
         ast::Assignment {
             loc: Location::dummy(),
-            pattern: Some(ast::Identifier::new("a".into(), Location::dummy()).into()),
+            pattern: Some(ast::Identifier::new("a", Location::dummy()).into()),
             operator: ast::AssignOperator::Assign,
             value: Some(ast::Expression::IntLiteral(ast::IntLiteral::new(
                 1,
@@ -317,7 +317,7 @@ mod tests {
             pattern: Some(ast::Assignee::Indirection(ast::IndirectionAssignee {
                 loc: Location::dummy(),
                 inner: Some(Box::new(
-                    ast::Identifier::new("a".into(), Location::dummy()).into(),
+                    ast::Identifier::new("a", Location::dummy()).into(),
                 )),
             })),
             operator: ast::AssignOperator::Assign,

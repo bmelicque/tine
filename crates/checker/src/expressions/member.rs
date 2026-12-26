@@ -261,7 +261,7 @@ mod tests {
         let node = ast::MemberExpression {
             loc: Location::dummy(),
             object: Some(Box::new(
-                ast::Identifier::new("x".into(), Location::dummy()).into(),
+                ast::Identifier::new("x", Location::dummy()).into(),
             )),
             prop: Some(ast::IntLiteral::new(1, Location::dummy()).into()),
         };

@@ -58,8 +58,14 @@ impl Identifier {
         self.text.as_str()
     }
 
-    pub fn new(text: String, loc: Location) -> Self {
-        Self { loc, text }
+    pub fn new<S>(text: S, loc: Location) -> Self
+    where
+        S: Into<String>,
+    {
+        Self {
+            loc,
+            text: text.into(),
+        }
     }
 }
 
@@ -173,6 +179,16 @@ pub struct StringLiteral {
     pub text: String,
 }
 impl StringLiteral {
+    pub fn new<S>(text: S, loc: Location) -> Self
+    where
+        S: Into<String>,
+    {
+        Self {
+            loc,
+            text: text.into(),
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         self.text.as_str()
     }
@@ -372,6 +388,21 @@ pub struct FunctionParams {
 pub struct FunctionParam {
     pub name: Option<Identifier>,
     pub type_annotation: Option<Type>,
+}
+
+impl FunctionParam {
+    pub fn full<T>(name: Identifier, type_annotation: T) -> Self
+    where
+        T: Into<Type>,
+    {
+        let type_annotation = type_annotation.into();
+        let loc = Location::merge(name.loc, type_annotation.loc());
+        Self {
+            loc,
+            name: Some(name),
+            type_annotation: Some(type_annotation),
+        }
+    }
 }
 
 #[tree_struct(untyped)]

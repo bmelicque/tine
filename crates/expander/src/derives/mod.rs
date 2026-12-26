@@ -1,5 +1,6 @@
 mod common;
 mod eq;
+mod from_json;
 mod hash;
 
 use tine_ast::*;
@@ -23,6 +24,7 @@ impl Expander {
             .into_iter()
             .filter_map(|arg| match arg.as_str() {
                 "Eq" => Some(eq::derive_struct(node, arg.loc)),
+                "FromJson" => Some(from_json::derive_struct(node, arg.loc)),
                 "Hash" => Some(hash::derive_struct(node, arg.loc)),
                 _ => {
                     self.error(arg.loc, DiagnosticKind::UnknownDeriveArgument);

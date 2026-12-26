@@ -43,7 +43,7 @@ pub fn derive_param_binders(
 
 fn derive_param_binder(param: &Identifier, trait_: &str, loc: Location) -> ParamBinder {
     let param = derive_type_arg(param, loc);
-    let constraint = Identifier::new(trait_.into(), loc);
+    let constraint = Identifier::new(trait_, loc);
     ParamBinder {
         loc,
         param,

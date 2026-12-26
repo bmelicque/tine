@@ -50,6 +50,9 @@ impl TypeChecker {
 
     pub fn visit_named_type(&mut self, node: ast::NamedType) -> types::TypeId {
         let name = node.name.as_str();
+        if name == "Self" {
+            return self.visit_self_type(node);
+        }
         let Some(type_symbol) = self.lookup_mut(name) else {
             let name = name.to_string();
             let error = DiagnosticKind::CannotFindName { name };
@@ -63,7 +66,6 @@ impl TypeChecker {
             "int" => return TypeStore::INTEGER,
             "str" => return TypeStore::STRING,
             "void" => return TypeStore::UNIT,
-            "Self" => return self.visit_self_type(node),
             _ => {}
         }
 

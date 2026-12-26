@@ -136,10 +136,11 @@ impl TypeStore {
 
     fn add_from_json(&mut self) {
         let self_type = self.add(Type::SelfType);
+        let return_type = self.to_result(self_type, TypeStore::STRING);
         let method = self.add(FunctionType {
             type_params: vec![],
             params: vec![TypeStore::STRING],
-            return_type: self_type,
+            return_type,
         });
 
         let id = self.add(TraitType {

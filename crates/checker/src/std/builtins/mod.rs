@@ -1,5 +1,6 @@
 mod array;
 mod json;
+mod result;
 
 use tine_symbols::symbols::*;
 use tine_types::{
@@ -23,6 +24,7 @@ impl TypeChecker {
         self.json_builtin();
         self.element_builtin();
         self.log_builtin();
+        self.parse_builtin();
         self.eq_trait();
         self.hash_trait();
         self.from_json_trait();
@@ -39,6 +41,14 @@ impl TypeChecker {
 
         self.add_method(symbol, "eq", vec![ty], &["other"], TypeStore::BOOLEAN);
         self.add_method(symbol, "hash", vec![], &[], TypeStore::INTEGER);
+        let return_type = self.result_type(ty, TypeStore::STRING);
+        self.add_static_method(
+            symbol,
+            "fromJson",
+            vec![TypeStore::STRING],
+            &["src"],
+            return_type,
+        );
     }
 
     fn to_string_builtin(&mut self, names: &[&str]) {
@@ -84,39 +94,6 @@ impl TypeChecker {
             return_type: map_type_param.id,
         });
         self.add_method(enum_id, "map", vec![map_type], &["f"], map_type_param.id);
-    }
-
-    fn result_builtin(&mut self) {
-        let ty = self.types.well_known("Result");
-        let enum_id = self.insert::<EnumSymbolId>(EnumSymbol {
-            name: "Result".into(),
-            public: true,
-            ty,
-            ..Default::default()
-        });
-
-        let resolved = self.resolve(ty);
-        let params = resolved.as_params().unwrap();
-        assert_eq!(params.len(), 2);
-        let ok_type = params[0].id;
-        let ok = self.variant_with_arg(enum_id, ty, "Ok", ok_type);
-
-        let error_type = params[1].id;
-        let error = self.variant_with_arg(enum_id, ty, "Error", error_type);
-
-        let enum_ = self.symbols.get_mut(enum_id);
-        enum_.variants = vec![ok, error];
-
-        self.add_method(enum_id, "isOk", vec![], &[], TypeStore::BOOLEAN);
-        let ok_option = self.types.to_option(ok_type);
-        self.add_method(enum_id, "asOk", vec![], &[], ok_option);
-        self.add_method(enum_id, "isError", vec![], &[], TypeStore::BOOLEAN);
-        let error_option = self.types.to_option(error_type);
-        self.add_method(enum_id, "asError", vec![], &[], error_option);
-    }
-    pub fn result_type(&mut self, ok: types::TypeId, error: types::TypeId) -> types::TypeId {
-        let result = self.types.well_known("Result");
-        self.intern(types::TypeRef::new(result, vec![ok, error]))
     }
 
     fn variant_with_arg(
@@ -206,6 +183,22 @@ impl TypeChecker {
             param_names: vec!["text".to_string()],
             ty,
             docs: Some("Prints to the console, with a new line.".to_string()),
+            ..Default::default()
+        });
+    }
+    fn parse_builtin(&mut self) {
+        let json = self.types.well_known("Json");
+        let return_type = self.result_type(json, TypeStore::STRING);
+        let ty = self.intern(types::FunctionType {
+            type_params: vec![],
+            params: vec![TypeStore::STRING],
+            return_type,
+        });
+        self.insert::<FunctionSymbolId>(FunctionSymbol {
+            name: "parse".into(),
+            public: false,
+            param_names: vec!["src".to_string()],
+            ty,
             ..Default::default()
         });
     }

@@ -73,7 +73,7 @@ impl TypeChecker {
         }
     }
 
-    fn check_arguments(
+    pub fn check_arguments(
         &mut self,
         args: Vec<ast::Expression>,
         params: &[types::TypeId],
@@ -112,7 +112,7 @@ impl TypeChecker {
         Some(arg)
     }
 
-    fn get_return_type(
+    pub fn get_return_type(
         &mut self,
         instantiated_callee: types::TypeId,
         monomorphized_callee: types::FunctionType,

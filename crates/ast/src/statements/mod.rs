@@ -235,6 +235,15 @@ pub struct ReturnStatement {
     pub value: Option<Box<Expression>>,
 }
 
+impl ReturnStatement {
+    pub fn with_value(value: Expression, loc: Location) -> Self {
+        Self {
+            loc,
+            value: Some(Box::new(value)),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpressionStatement {
     pub expression: Box<Expression>,
