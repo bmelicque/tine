@@ -6,7 +6,6 @@ use tine_common::{
 };
 use tine_ir as ir;
 use tine_symbols::symbols::*;
-use tine_types::store::TypeStore;
 
 use crate::{expressions::path::PathContext, substitutions::Substitutions};
 
@@ -79,13 +78,6 @@ impl TypeChecker {
             self.error(DiagnosticKind::MissingMembers(missing), constructor_loc);
         }
         let ty = sub.apply(&mut self.types, struct_ty);
-        let ty = match self.types.infer(ty) {
-            Ok(ty) => ty,
-            Err(_) => {
-                self.error(DiagnosticKind::CannotInferType, loc);
-                TypeStore::UNKNOWN
-            }
-        };
         self.errors(sub.produce_diagnostics(&self.types), loc);
 
         Some(ir::StructExpression {

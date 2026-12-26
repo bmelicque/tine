@@ -30,7 +30,7 @@ impl TypeChecker {
         let annotation = annotation?;
         let loc = annotation.loc();
         let hint = self.visit_type(annotation);
-        let Ok(hint) = self.types.infer(hint) else {
+        let Ok(hint) = self.types.infer_deep(hint) else {
             self.error(CannotInferType, loc);
             return None;
         };

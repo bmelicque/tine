@@ -194,9 +194,9 @@ impl TypeChecker {
         self.symbols.find::<StructSymbolId, _>(|s| s.ty == ty)
     }
 
-    fn get_object_ty(&self, object: &Option<ir::Expression>) -> Option<types::TypeId> {
+    fn get_object_ty(&mut self, object: &Option<ir::Expression>) -> Option<types::TypeId> {
         match object {
-            Some(o) => Some(self.deref_reactive(o.ty())),
+            Some(o) => Some(self.infer_deref(o.ty(), o.loc())),
             None => self.this(),
         }
     }

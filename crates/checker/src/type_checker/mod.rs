@@ -268,6 +268,22 @@ impl TypeChecker {
         self.types.get(id).clone()
     }
 
+    pub fn infer_shallow(&mut self, id: types::TypeId, at: Location) -> types::TypeId {
+        match self.types.infer_shallow(id) {
+            Ok(ty) => ty,
+            Err(_) => {
+                self.error(DiagnosticKind::CannotInferType, at);
+                TypeStore::UNKNOWN
+            }
+        }
+    }
+
+    pub fn infer_deref(&mut self, id: types::TypeId, at: Location) -> types::TypeId {
+        let ty = self.infer_shallow(id, at);
+        let ty = self.deref_reactive(ty);
+        self.infer_shallow(ty, at)
+    }
+
     pub fn deref_reactive(&self, id: types::TypeId) -> types::TypeId {
         let types::Type::Ref(ty) = self.resolve(id) else {
             return id;
@@ -464,7 +480,7 @@ impl TypeChecker {
     pub fn infer_symbol_type(&mut self, id: SymbolId) {
         let ty = self.symbol_type_id(id);
         let defined_at = self.symbols.get_symbol(id).defined_at();
-        let Ok(inferred) = self.types.infer(ty) else {
+        let Ok(inferred) = self.types.infer_deep(ty) else {
             self.error(DiagnosticKind::CannotInferType, defined_at);
             return;
         };

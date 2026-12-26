@@ -83,7 +83,8 @@ impl TypeChecker {
         let Some(iterable) = self.visit_expression(iterable) else {
             return (None, TypeStore::UNKNOWN);
         };
-        let ty = match self.resolve(iterable.ty()) {
+        let ty = self.infer_shallow(iterable.ty(), iterable.loc());
+        let ty = match self.resolve(ty) {
             types::Type::Ref(r) if self.types.is_array_id(r.target) => r.own_args[0],
             _ => {
                 let error = DiagnosticKind::NotIterable {

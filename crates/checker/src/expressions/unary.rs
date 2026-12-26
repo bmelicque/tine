@@ -23,7 +23,8 @@ impl TypeChecker {
         let Some(operand) = node.operand.and_then(|o| self.visit_expression(*o)) else {
             return None;
         };
-        let ty = match self.try_deref_type(operand.ty()) {
+        let ty = self.infer_shallow(operand.ty(), operand.loc());
+        let ty = match self.try_deref_type(ty) {
             Ok(ty) => ty?,
             Err(e) => {
                 self.error(e, node.loc);
@@ -63,7 +64,7 @@ impl TypeChecker {
         let Some(operand) = node.operand.and_then(|o| self.visit_expression(*o)) else {
             return None;
         };
-        let operand_type = operand.ty();
+        let operand_type = self.infer_shallow(operand.ty(), operand.loc());
         match operand_type {
             TypeStore::INTEGER | TypeStore::FLOAT => Some(ir::UnaryExpression {
                 loc: node.loc,
@@ -89,7 +90,7 @@ impl TypeChecker {
         let Some(operand) = node.operand.and_then(|o| self.visit_expression(*o)) else {
             return None;
         };
-        let operand_type = operand.ty();
+        let operand_type = self.infer_shallow(operand.ty(), operand.loc());
         if operand_type != TypeStore::BOOLEAN && operand_type != TypeStore::UNKNOWN {
             let error = DiagnosticKind::ExpectedBool {
                 got: self.types.display(operand_type),

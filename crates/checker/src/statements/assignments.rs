@@ -28,7 +28,9 @@ impl TypeChecker {
             (Some(assignee), Some(value)) => (assignee, value),
             _ => return None,
         };
-        if !self.can_be_coerced_into(value.ty(), assignee.ty(), false) {
+        let types_match = self.types.unify(value.ty(), assignee.ty()).is_ok()
+            && self.can_be_coerced_into(value.ty(), assignee.ty(), false);
+        if !types_match {
             let left_name = self.types.display(assignee.ty());
             let right_name = self.types.display(value.ty());
             let error = DiagnosticKind::MismatchedTypes {

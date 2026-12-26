@@ -255,12 +255,7 @@ impl TypeChecker {
             self_.error(kind, loc);
             return None;
         }
-        let Ok(ty) = self_.types.infer(got.ty()) else {
-            self_.error(DiagnosticKind::CannotInferType, got.loc());
-            return None;
-        };
-        let expected = self_.types.infer(expected).ok()?;
-        substitutions.unify(&mut self_, expected, ty, loc);
+        substitutions.unify(&mut self_, expected, got.ty(), loc);
         Some(got)
     }
 

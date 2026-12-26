@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use tine_ast as ast;
-use tine_common::diagnostics::DiagnosticKind;
+use tine_common::{diagnostics::DiagnosticKind, locations::Locatable};
 use tine_ir::{self as ir, Typed};
 
 use crate::TypeChecker;
@@ -31,7 +31,7 @@ impl TypeChecker {
         host: ir::Expression,
         segment: ast::PathSegment,
     ) -> Option<ir::Expression> {
-        let ty: u32 = self.deref_reactive(host.ty());
+        let ty = self.infer_deref(host.ty(), host.loc());
         let ident = segment.ident;
         let member_name = ident.as_str();
 

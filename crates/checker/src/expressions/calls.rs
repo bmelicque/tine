@@ -241,7 +241,10 @@ mod tests {
             .visit_call_expression(node)
             .expect("expected type check to be ok");
 
-        let ty = tc.types.infer(result.ty()).expect("expected type to be ok");
+        let ty = tc
+            .types
+            .infer_deep(result.ty())
+            .expect("expected type to be ok");
         let result_type = tc.resolve(ty);
         assert_eq!(
             result_type,

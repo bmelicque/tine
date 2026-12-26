@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Changed `Eq` trait to replace type param with `Self` type
 - Changed `JsonObject`'s methods to `get` and `getValue`
+- Changed type inference to run only when necessary
 
 ### Fixed
 

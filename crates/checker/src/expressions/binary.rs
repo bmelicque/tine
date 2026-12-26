@@ -23,8 +23,8 @@ impl TypeChecker {
         let (Some(left), Some(right)) = (left, right) else {
             return None;
         };
-        let left_type = left.ty();
-        let right_type = right.ty();
+        let left_type = self.infer_shallow(left.ty(), left.loc());
+        let right_type = self.infer_shallow(right.ty(), right.loc());
 
         self.validate_binary_operands(node.operator, &left, &right, node.loc);
 

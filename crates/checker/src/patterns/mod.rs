@@ -418,6 +418,7 @@ impl TypeChecker {
         expected_type: types::TypeId,
         is_public: bool,
     ) -> Option<ir::Pattern> {
+        let expected_type = self.infer_shallow(expected_type, against.loc());
         let dependencies = self.dependencies(against).cloned().collect::<Vec<_>>();
         let mut visitor = PatternVisitor {
             tc: self,
