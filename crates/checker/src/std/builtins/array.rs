@@ -13,7 +13,7 @@ impl TypeChecker {
             ..Default::default()
         });
 
-        self.add_method(array_symbol, "length", vec![], &[], TypeStore::INTEGER);
+        self.add_method(array_symbol, "len", vec![], &[], TypeStore::INTEGER);
 
         let array_param = self.types.array_param();
         let return_type = self.types.to_option(array_param);

@@ -1,3 +1,4 @@
+mod array;
 mod json;
 mod map;
 mod option;
@@ -12,7 +13,7 @@ use tine_types::types;
 
 use crate::codegen::{
     expressions::ExpressionResult,
-    utils::{ident_from_str, internal_method_call, member, option},
+    utils::{ident_from_str, internal_method_call, member},
     CodeGenerator,
 };
 
@@ -90,19 +91,6 @@ impl WellknownSymbols {
 
         self.register_method(symbols, &symbol.methods, "eq", primitive_eq);
         self.register_method(symbols, &symbol.methods, "hash", hash_string);
-    }
-
-    fn array(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols
-            .find::<StructSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "Array")
-        else {
-            return;
-        };
-
-        self.register_method(symbols, &symbol.methods, "length", array_length);
-        self.register_method(symbols, &symbol.methods, "get", array_get);
-        self.register_method(symbols, &symbol.methods, "set", array_set);
-        self.register_method(symbols, &symbol.methods, "pop", array_pop);
     }
 
     fn functions(&mut self, symbols: &SymbolTable) {
@@ -203,55 +191,4 @@ fn hash_string(gen: &mut CodeGenerator, method: ir::MethodExpression) -> Express
 }
 fn hash_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     hash_primitive(gen, method, "hashAny")
-}
-
-fn array_length(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    let array = gen.handle_expression(*method.host.unwrap());
-    let prelim_stmts = array.prelim_stmts;
-    let expr = swc::Expr::Member(swc::MemberExpr {
-        span: DUMMY_SP,
-        obj: Box::new(array.expr),
-        prop: swc::MemberProp::Ident(ident_from_str("length").into()),
-    });
-    ExpressionResult { prelim_stmts, expr }
-}
-
-fn array_get(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    let array = gen.handle_expression(*method.host.unwrap());
-    let mut prelim_stmts = array.prelim_stmts;
-    let index = gen.handle_expression(method.args.unwrap().remove(0));
-    prelim_stmts.extend(index.prelim_stmts);
-    let expr = swc::Expr::Call(swc::CallExpr {
-        callee: swc::Callee::Expr(Box::new(member(array.expr, "at").into())),
-        args: vec![index.expr.into()],
-        ..Default::default()
-    });
-    let expr = option(expr);
-    ExpressionResult { prelim_stmts, expr }
-}
-
-fn array_set(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    let array = gen.handle_expression(*method.host.unwrap());
-    let mut prelim_stmts = array.prelim_stmts;
-    let mut args = method.args.unwrap();
-    let index = gen.handle_expression(args.remove(0));
-    prelim_stmts.extend(index.prelim_stmts);
-    let value = gen.handle_expression(args.remove(0));
-    prelim_stmts.extend(value.prelim_stmts);
-    let expr = swc::Expr::Call(internal_method_call(
-        "setArrayAt",
-        vec![array.expr.into(), index.expr.into(), value.expr.into()],
-    ));
-    ExpressionResult { prelim_stmts, expr }
-}
-
-fn array_pop(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    let array = gen.handle_expression(*method.host.unwrap());
-    let prelim_stmts = array.prelim_stmts;
-    let expr = swc::Expr::Call(swc::CallExpr {
-        callee: swc::Callee::Expr(Box::new(member(array.expr, "pop").into())),
-        ..Default::default()
-    });
-    let expr = option(expr);
-    ExpressionResult { prelim_stmts, expr }
 }

@@ -114,11 +114,10 @@ fn json_type_cast(
     ty: types::TypeId,
 ) -> ExpressionResult {
     let result = gen.handle_expression(expr);
-    if is_trait(gen, ty) {
-        // `Json` and `JsonObject` use the same JS class
-        result.map(|expr| new_expr(internal("Json"), vec![expr]).into())
-    } else {
+    if can_json_be_optimized(gen, ty) {
         result
+    } else {
+        result.map(|expr| new_expr(internal("Json"), vec![expr]).into())
     }
 }
 
@@ -126,10 +125,14 @@ fn json_type_cast(
 // -- Helpers --
 // -------------
 
-fn is_trait(gen: &mut CodeGenerator, ty: types::TypeId) -> bool {
+fn can_json_be_optimized(gen: &mut CodeGenerator, ty: types::TypeId) -> bool {
+    use types::Type::*;
+    let types = [
+        gen.types.well_known("Json"),
+        gen.types.well_known("JsonObject"),
+    ];
     match gen.resolve(ty) {
-        types::Type::Ref(r) => is_trait(gen, r.target),
-        types::Type::Trait(_) => true,
-        _ => false,
+        Ref(r) => types.contains(&r.target),
+        _ => types.contains(&ty),
     }
 }

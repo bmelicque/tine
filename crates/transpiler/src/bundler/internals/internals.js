@@ -113,10 +113,9 @@ export class Json {
 
 	static parse(src) {
 		try {
-			const data = JSON.parse(src);
-			return Result.Ok(data)
+			return Result.Ok(JSON.parse(src));
 		} catch (e) {
-			return Result.Error(String(e))
+			return Result.Error(String(e));
 		}
 	}
 
@@ -207,23 +206,43 @@ export function cloneArray(a) {
 	return out;
 }
 
-/**
- * Replace the value at given index by given value.
- * negative indexes are counted from the end.
- * Return `true` if the new value can be inserted (even if it stays the same).
- * return `false` if the index is out of bounds.
- * @template T
- * @param {T[]} array 
- * @param {number} index 
- * @param {T} value 
- * @returns {boolean}
- */
-function setArrayAt(array, index, value) {
-	if (index < 0) index += array.length;
-	if (index < 0 || index >= array.length) return false;
-	array[index] = value;
-	return true;
+export class _Array extends Array {
+	static fromJson(T, src) {
+		try {
+			return _Array.fromJsonValue(T, JSON.parse(src));
+		} catch (e) {
+			return Result.Error(String(e));
+		}
+	}
+
+	static fromJsonValue(T, src) {
+		if (!Array.isArray(src)) return Result.Error("expected an array");
+		const array = [];
+		for (const e of src) {
+			const result = T.fromJson(e);
+			if (result.$tag !== 0) return Result.Error(result._0);
+			array.push(result._0);
+		}
+		return array;
+	}
+
+	len() { return this.length }
+
+	get(index) { return this[index] }
+
+	set(index, value) {
+		const isInBounds = index > 0 && index < this.length && isInteger(index);
+		if (isInBounds) this[index] = value;
+		return isInBounds;
+	}
 }
+
+export function setArrayAt(array, index, value) {
+	const isInBounds = index > 0 && index < array.length && isInteger(index);
+	if (isInBounds) array[index] = value;
+	return isInBounds;
+}
+
 
 /**
  * Create a DOM Element, possibly reactive depending on the params used at creation.

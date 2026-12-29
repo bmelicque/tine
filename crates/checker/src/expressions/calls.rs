@@ -219,8 +219,6 @@ fn is_computed_call(node: Option<&ast::Expression>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use tine_types::types::{Type, TypeRef};
-
     use crate::utils::Ast;
 
     use super::*;

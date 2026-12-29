@@ -339,18 +339,6 @@ pub fn assign(lhs: swc::Expr, op: swc::AssignOp, rhs: swc::Expr) -> swc::AssignE
     }
 }
 
-pub fn option(value: swc::Expr) -> swc::Expr {
-    let callee = swc::Callee::Expr(Box::new(
-        member(member(ident_from_str("$"), "Option"), "$from").into(),
-    ));
-
-    swc::Expr::Call(swc::CallExpr {
-        callee,
-        args: vec![value.into()],
-        ..Default::default()
-    })
-}
-
 pub fn ident_to_declaration(ident: swc::Ident) -> swc::Stmt {
     swc::Stmt::Decl(swc::Decl::Var(Box::new(swc::VarDecl {
         kind: swc::VarDeclKind::Let,
