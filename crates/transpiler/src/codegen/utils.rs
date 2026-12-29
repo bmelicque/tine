@@ -182,17 +182,6 @@ pub fn internal_method_call(name: &str, args: Vec<swc::ExprOrSpread>) -> swc::Ca
         ..Default::default()
     }
 }
-// TODO: fields
-pub fn internal_construct(name: &str) -> swc::Expr {
-    swc::Expr::New(swc::NewExpr {
-        callee: Box::new(swc::Expr::Member(swc::MemberExpr {
-            span: DUMMY_SP,
-            obj: Box::new(swc::Expr::Ident(ident_from_str("$"))),
-            prop: swc::MemberProp::Ident(ident_from_str(name).into()),
-        })),
-        ..Default::default()
-    })
-}
 
 impl CodeGenerator<'_, '_> {
     pub fn none(&mut self) -> swc::NewExpr {
@@ -246,6 +235,10 @@ pub fn args_to_string(args: &[types::TypeId]) -> String {
     format!("${}", str)
 }
 
+pub fn internal(name: &str) -> swc::MemberExpr {
+    member(ident_from_str("$"), name)
+}
+
 pub fn member<E>(object: E, prop: &str) -> swc::MemberExpr
 where
     E: Into<swc::Expr>,
@@ -267,6 +260,17 @@ where
         expr = member(expr, prop)
     }
     expr
+}
+
+pub fn new_expr<C>(callee: C, args: Vec<swc::Expr>) -> swc::NewExpr
+where
+    C: Into<swc::Expr>,
+{
+    swc::NewExpr {
+        callee: Box::new(callee.into()),
+        args: Some(args.into_iter().map(Into::into).collect()),
+        ..Default::default()
+    }
 }
 
 pub fn bin_expr<L, R>(left: L, op: swc::BinaryOp, right: R) -> swc::BinExpr

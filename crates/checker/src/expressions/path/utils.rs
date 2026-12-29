@@ -74,6 +74,8 @@ impl TypeChecker {
 
         let ty = self.symbol_type_id(symbol);
         let ty = self.types.instantiate_member(ty, host_type);
+        let host_args = self.types.get_args(host_type);
+        let ty = self.types.add_host_args(ty, &host_args);
 
         Some(ir::Expression::Identifier(ir::Identifier {
             ty,

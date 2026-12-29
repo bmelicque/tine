@@ -246,13 +246,8 @@ mod tests {
             .infer_deep(result.ty())
             .expect("expected type to be ok");
         let result_type = tc.resolve(ty);
-        assert_eq!(
-            result_type,
-            Type::Ref(TypeRef {
-                target: tc.types.well_known("Option"),
-                own_args: vec![TypeStore::INTEGER],
-                ..Default::default()
-            }),
-        );
+        let result_type = result_type.as_ref().expect("expected a type ref");
+        assert_eq!(result_type.target, tc.types.well_known("Option"));
+        assert_eq!(result_type.own_args, vec![TypeStore::INTEGER]);
     }
 }

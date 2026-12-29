@@ -6,7 +6,7 @@ use crate::TypeChecker;
 impl TypeChecker {
     pub(super) fn array_builtin(&mut self) {
         let ty = self.types.well_known("Array");
-        let array_symbol = self.symbols.insert::<StructSymbolId>(StructSymbol {
+        let array_symbol = self.insert::<StructSymbolId>(StructSymbol {
             name: "Array".into(),
             public: true,
             ty,
@@ -42,6 +42,23 @@ impl TypeChecker {
         );
 
         self.add_mutating_method(array_symbol, "pop", vec![], &[], return_type);
+
+        let json = self.types.well_known("Json");
+        let from_json_return = self.result_type(ty, TypeStore::STRING);
+        self.add_static_method(
+            array_symbol,
+            "fromJson",
+            vec![TypeStore::STRING],
+            &["src"],
+            from_json_return,
+        );
+        self.add_static_method(
+            array_symbol,
+            "fromJsonValue",
+            vec![json],
+            &["src"],
+            from_json_return,
+        );
 
         self.array_map(array_symbol);
         self.array_filter(array_symbol);

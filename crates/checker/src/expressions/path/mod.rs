@@ -22,7 +22,11 @@ pub enum PathContext {
 impl TypeChecker {
     fn get_path_first_symbol(&mut self, path: &ast::PathExpression) -> Option<SymbolId> {
         let name = path.segments[0].ident.as_str();
-        let symbol = self.get_symbol_id(name);
+        let symbol = if path.force_internal {
+            self.with_internals_only().get_symbol_id(name)
+        } else {
+            self.get_symbol_id(name)
+        };
         if symbol.is_none() {
             let error = DiagnosticKind::CannotFindName {
                 name: name.to_string(),

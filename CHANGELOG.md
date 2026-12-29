@@ -10,15 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Added `Self` type and made it 'not safe' for trait objects
 - Added `FromJson` trait, with incomplete `@derive` for structs
+- Added `fromJson` and `fromJsonValue` to `Array`
+- Added optimizations for emitted `Json` and `JsonObject`
 
 ### Changed
 
 - Changed `Eq` trait to replace type param with `Self` type
-- Changed `JsonObject`'s methods to `get` and `getValue`
 - Changed type inference to run only when necessary
 
 ### Fixed
 
+- Fixed type instantiation and monomorphization
 - Fixed generated code for methods returning `Option`
 - Fixed `match` arms lowering
 

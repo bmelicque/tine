@@ -124,19 +124,11 @@ impl TypeChecker {
             .filter(|(_, s)| s.defined_at().module() == 0)
             .find(|(_, s)| s.name() == "computed$")
             .unwrap();
-        let f_id = symbol_id.as_function().unwrap();
         let callee = ir::Identifier {
             ty: symbol.ty(),
             loc: expr.loc(),
             symbol: symbol_id,
         };
-        let loc = expr.loc();
-        let call = self.build_computed(callee.into(), expr, deps);
-        Some(ir::Expression::IntrinsicCall(ir::IntrinsicCall {
-            ty: call.ty,
-            loc,
-            callee: f_id,
-            args: call.args,
-        }))
+        Some(self.build_computed(callee.into(), expr, deps).into())
     }
 }

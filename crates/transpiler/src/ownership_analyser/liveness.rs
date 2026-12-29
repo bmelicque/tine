@@ -267,10 +267,6 @@ fn visit_expr(expr: &ir::Expression, ctx: Ctx, out: &mut UseSites) {
             }
         }
 
-        IntrinsicCall(c) => visit_expr_list(&c.args, ctx, out),
-        IntrinsicConstruct(c) => {
-            c.fields.iter().for_each(|f| visit_expr(&f.value, ctx, out));
-        }
         Call(c) => {
             visit_expr(&c.callee, ctx.enter_callee(), out);
             visit_expr_list(&c.args, ctx, out);

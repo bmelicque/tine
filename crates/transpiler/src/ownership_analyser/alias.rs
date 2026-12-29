@@ -349,12 +349,7 @@ fn visit_expr(
         }
         This(_) => vec![],
 
-        IntrinsicCall(_)
-        | IntrinsicConstruct(_)
-        | BooleanLiteral(_)
-        | FloatLiteral(_)
-        | IntLiteral(_)
-        | StringLiteral(_) => vec![],
+        BooleanLiteral(_) | FloatLiteral(_) | IntLiteral(_) | StringLiteral(_) => vec![],
 
         // --- Non-forwarding expressions (produce a fresh value) ---
         Unary(u) => match u.operator {

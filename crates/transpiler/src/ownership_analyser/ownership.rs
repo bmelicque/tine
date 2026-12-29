@@ -377,13 +377,7 @@ fn visit_expr<'a>(
             }
         }
 
-        IntrinsicCall(_)
-        | IntrinsicConstruct(_)
-        | BooleanLiteral(_)
-        | FloatLiteral(_)
-        | IntLiteral(_)
-        | StringLiteral(_)
-        | This(_) => {}
+        BooleanLiteral(_) | FloatLiteral(_) | IntLiteral(_) | StringLiteral(_) | This(_) => {}
 
         Unary(u) => match u.operator {
             // Behavior could change with new operators.

@@ -1,3 +1,4 @@
+mod json;
 mod map;
 mod option;
 mod result;
@@ -112,17 +113,6 @@ impl WellknownSymbols {
         }
     }
 
-    fn json(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find_id::<StructSymbolId, _>(|s| {
-            s.defined_at.module() == 0 && s.name() == "JsonObject"
-        }) else {
-            return;
-        };
-
-        self.identifiers
-            .insert(symbol.into(), json_object_transformer);
-    }
-
     fn eq_trait(&mut self, symbols: &SymbolTable) {
         let Some(symbol) =
             symbols.find::<TraitSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "Eq")
@@ -161,9 +151,6 @@ impl WellknownSymbols {
 
 fn log_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> swc::Expr {
     member(ident_from_str("console"), "log").into()
-}
-fn json_object_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> swc::Expr {
-    ident_from_str("Json").into()
 }
 
 fn primitive_eq(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {

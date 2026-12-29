@@ -20,8 +20,6 @@ impl Lowerer {
             If(expr) => self.lower_if_expression(expr).into(),
             Index(expr) => self.lower_index_expression(expr).into(),
             IntLiteral(expr) => expr.into(),
-            IntrinsicCall(expr) => self.lower_intrinsic_call(expr).into(),
-            IntrinsicConstruct(expr) => self.lower_intrinsic_construct(expr).into(),
             Match(expr) => {
                 let ty = expr.ty;
                 let loc = expr.loc;
@@ -126,30 +124,6 @@ impl Lowerer {
 
     fn lower_index_expression(&mut self, mut expression: IndexExpression) -> IndexExpression {
         expression.object = expression.object.map(|o| self.lower_expression(*o).into());
-        expression
-    }
-
-    fn lower_intrinsic_call(&mut self, mut expression: IntrinsicCall) -> IntrinsicCall {
-        expression.args = expression
-            .args
-            .into_iter()
-            .map(|arg| self.lower_expression(arg))
-            .collect();
-        expression
-    }
-
-    fn lower_intrinsic_construct(
-        &mut self,
-        mut expression: IntrinsicConstruct,
-    ) -> IntrinsicConstruct {
-        expression.fields = expression
-            .fields
-            .into_iter()
-            .map(|mut field| {
-                field.value = self.lower_expression(field.value);
-                field
-            })
-            .collect();
         expression
     }
 

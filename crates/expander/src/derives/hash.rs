@@ -119,10 +119,11 @@ fn derive_arm_block_from_variant(
 
 /// `h = $hashCombine(h, field)`
 fn hash_combine_assignment(combined: Expression, at: Location) -> Statement {
-    let call = IntrinsicCall {
+    let call = CallExpression {
         loc: at,
-        name: Identifier::new("hashCombine", at),
-        args: vec![Identifier::new("h".to_string(), at).into(), combined],
+        callee: Some(Box::new(Internal::ident("hashCombine", at).into())),
+        type_args: None,
+        args: vec![Identifier::new("h", at).into(), combined],
     };
     Statement::Assignment(Assignment {
         loc: at,
@@ -134,9 +135,10 @@ fn hash_combine_assignment(combined: Expression, at: Location) -> Statement {
 
 /// `$.hashInt(index)`
 fn hash_index(index: usize, at: Location) -> Expression {
-    Expression::Intrinsic(IntrinsicCall {
+    Expression::Call(CallExpression {
         loc: at,
-        name: Identifier::new("hashInt", at),
+        callee: Some(Box::new(Internal::ident("hashInt", at).into())),
+        type_args: None,
         args: vec![IntLiteral::new(index as i64, at).into()],
     })
 }

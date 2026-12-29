@@ -12,10 +12,7 @@ use super::{utils::ident_from_str, CodeGenerator};
 use crate::{
     codegen::{
         statements::types::enums::TAG_SYMBOL,
-        utils::{
-            bin_expr, call, internal_construct, internal_method_call, member, number,
-            safe_ident_from_str,
-        },
+        utils::{bin_expr, call, internal, member, number, safe_ident_from_str},
     },
     ownership_analyser::OwnershipAction,
 };
@@ -69,8 +66,6 @@ impl CodeGenerator<'_, '_> {
             If(i) => self.handle_if_expression(i),
             Index(i) => self.handle_index_expression(i),
             IntLiteral(i) => ExpressionResult::from(self.handle_int_literal(i)),
-            IntrinsicCall(i) => self.handle_intrinsic_call(i),
-            IntrinsicConstruct(i) => self.handle_intrinsic_construct(i),
             Match(_) => panic!("match expressions should have been removed during lowering"),
             Member(m) => self.handle_member_expression(m),
             Method(m) => self.handle_method(m),
@@ -163,7 +158,7 @@ impl CodeGenerator<'_, '_> {
     pub fn symbol_to_expr(&mut self, symbol: SymbolId) -> swc::Expr {
         let name = self.symbols.get_symbol(symbol).name();
         match self.is_from_std(symbol) {
-            true => member(ident_from_str("$"), name).into(),
+            true => internal(name).into(),
             false => swc::Expr::Ident(safe_ident_from_str(name)),
         }
     }
@@ -217,32 +212,6 @@ impl CodeGenerator<'_, '_> {
         ExpressionResult {
             prelim_stmts: obj_result.prelim_stmts,
             expr: expr.into(),
-        }
-    }
-
-    fn handle_intrinsic_call(&mut self, node: ir::IntrinsicCall) -> ExpressionResult {
-        let (prelim, args): (Vec<Vec<swc::Stmt>>, _) = node
-            .args
-            .into_iter()
-            .map(|a| self.handle_expression(a))
-            .map(|r| (r.prelim_stmts, r.expr.into()))
-            .unzip();
-        let name = self.symbol_name(node.callee);
-        let prelim = prelim.into_iter().flatten().collect();
-        let call = internal_method_call(name, args);
-        ExpressionResult {
-            prelim_stmts: prelim,
-            expr: call.into(),
-        }
-    }
-
-    fn handle_intrinsic_construct(&mut self, node: ir::IntrinsicConstruct) -> ExpressionResult {
-        // FIXME: handle arguments
-        let name = self.symbol_name(node.constructor);
-        let call = internal_construct(name);
-        ExpressionResult {
-            prelim_stmts: vec![],
-            expr: call.into(),
         }
     }
 

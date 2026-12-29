@@ -99,10 +99,11 @@ impl TypeStore {
     }
 
     fn apply_param(&mut self, ty: TypeParam, substitutions: &Substitutions) -> TypeId {
-        substitutions
+        let substitute = substitutions
             .get(&ty.id)
             .copied()
-            .expect("all type params should've been set")
+            .expect("all type params should've been set");
+        self.apply(substitute, substitutions)
     }
 
     fn apply_ref(&mut self, mut ty: TypeRef, substitutions: &Substitutions) -> TypeId {

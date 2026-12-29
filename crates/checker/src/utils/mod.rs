@@ -7,7 +7,7 @@ use tine_symbols::symbols::*;
 use tine_types::types;
 
 use crate::{
-    type_checker::{Scope, ScopeGuard},
+    type_checker::scope::{Scope, ScopeGuard},
     TypeChecker,
 };
 
@@ -135,6 +135,7 @@ impl Ast {
     pub fn path_expression(segments: Vec<ast::PathSegment>) -> ast::PathExpression {
         ast::PathExpression {
             loc: Location::dummy(),
+            force_internal: false,
             segments,
         }
     }

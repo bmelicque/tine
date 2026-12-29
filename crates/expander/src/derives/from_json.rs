@@ -57,9 +57,17 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
 
 /// Parse raw JSON str into a `Json` object, returning an error if needed
 fn parse_raw(loc: Location) -> VariableDeclaration {
-    let parse_src = IntrinsicCall {
+    let parse_src = CallExpression {
         loc,
-        name: Identifier::new("parse", loc),
+        callee: Some(Box::new(Expression::Path(PathExpression {
+            loc,
+            force_internal: true,
+            segments: vec![
+                Identifier::new("Json", loc).into(),
+                Identifier::new("parse", loc).into(),
+            ],
+        }))),
+        type_args: None,
         args: vec![Identifier::new("src", loc).into()],
     };
 
@@ -89,7 +97,7 @@ fn parse_raw(loc: Location) -> VariableDeclaration {
         pattern: Some(Identifier::new("json", loc).into()),
         value: Some(Expression::Match(MatchExpression {
             loc,
-            scrutinee: Some(Box::new(Expression::Intrinsic(parse_src))),
+            scrutinee: Some(Box::new(parse_src.into())),
             arms: Some(match_result(loc, ok_expr, err_expr)),
         })),
         ..Default::default()
@@ -107,6 +115,17 @@ fn build_struct(constructor: Identifier, fields: &[(&str, &Type)], loc: Location
     })
 }
 
+/// Build a struct field like this:
+///
+/// ```tine
+/// $field: match json.get($field) {
+///     Some(some) => match $Type.fromJson(some) {
+///         Ok(ok) => ok
+///         Error(error) => { return Error(error) }
+///     }
+///     None => return Error("missing field '$field'")
+/// }
+/// ```
 fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExprField> {
     // `json.get($key)`
     let json_get_key = CallExpression {
@@ -119,7 +138,6 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
         args: vec![StringLiteral::new(field.0, loc).into()],
     };
 
-    // FIXME:
     let some_expr = MatchExpression {
         loc,
         scrutinee: Some(Box::new(type_from_json(field.1, loc)?)),
@@ -149,10 +167,10 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
 // ----------------------------------
 // -- Generating `T.fromJson(raw)` --
 // ----------------------------------
+
 fn type_from_json(type_: &Type, loc: Location) -> Option<Expression> {
     match type_ {
-        // FIXME:
-        Type::Array(_) => None,
+        Type::Array(t) => array_type_from_json(t, loc),
         Type::Function(_) => None,
         Type::Map(_) => None,
         Type::Named(t) => Some(named_type_from_json(t, loc)),
@@ -161,6 +179,26 @@ fn type_from_json(type_: &Type, loc: Location) -> Option<Expression> {
         // FIXME:
         Type::Tuple(_) => None,
     }
+}
+fn array_type_from_json(t: &ArrayType, loc: Location) -> Option<Expression> {
+    let method = PathExpression {
+        loc,
+        force_internal: true,
+        segments: vec![
+            PathSegment {
+                loc,
+                ident: Identifier::new("Array", loc),
+                generic_args: Some(vec![t.element.as_deref()?.clone()]),
+            },
+            Identifier::new("fromJson", loc).into(),
+        ],
+    };
+    Some(Expression::Call(CallExpression {
+        loc,
+        callee: Some(Box::new(method.into())),
+        type_args: None,
+        args: vec![Identifier::new("some", loc).into()],
+    }))
 }
 fn named_type_from_json(t: &NamedType, loc: Location) -> Expression {
     Expression::Call(CallExpression {
@@ -254,13 +292,23 @@ where
     let arg = arg.into();
     let loc = arg.loc();
     BlockExpression::from(Statement::Return(ReturnStatement::with_value(
-        Expression::Intrinsic(IntrinsicCall {
-            loc,
-            name: Identifier::new("Error", loc),
-            args: vec![arg],
-        }),
+        result_error(arg),
         loc,
     )))
+}
+
+fn result_error<E>(arg: E) -> Expression
+where
+    E: Into<Expression>,
+{
+    let arg = arg.into();
+    let loc = arg.loc();
+    Expression::Call(CallExpression {
+        loc,
+        callee: Some(Box::new(Internal::ident("Error", loc).into())),
+        type_args: None,
+        args: vec![arg],
+    })
 }
 
 fn result_ok<E>(arg: E) -> Expression
@@ -269,9 +317,10 @@ where
 {
     let arg = arg.into();
     let loc = arg.loc();
-    Expression::Intrinsic(IntrinsicCall {
+    Expression::Call(CallExpression {
         loc,
-        name: Identifier::new("Ok", loc),
+        callee: Some(Box::new(Internal::ident("Ok", loc).into())),
+        type_args: None,
         args: vec![arg],
     })
 }

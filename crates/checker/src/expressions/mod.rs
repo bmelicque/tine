@@ -6,7 +6,6 @@ mod constructor_literals;
 mod dom;
 pub mod expressions;
 mod functions;
-mod intrinsic_calls;
 mod loops;
 mod matches;
 mod member;

@@ -88,7 +88,11 @@ impl TypeStore {
             _ => panic!(),
         };
         match self.get(type_ref.target) {
-            Type::Function(f) => self.instantiate(f.return_type, &[]),
+            Type::Function(f) => {
+                let host_args = type_ref.host_args.clone();
+                let ty = self.instantiate(f.return_type, &[]);
+                self.add_host_args(ty, &host_args)
+            }
             _ => panic!(),
         }
     }

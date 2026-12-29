@@ -317,6 +317,7 @@ mod tests {
                 loc: Location::new(0, Span::new(0, 14)),
                 callee: Some(Box::new(Expression::Path(PathExpression {
                     loc: Location::new(0, Span::new(0, 12)),
+                    force_internal: false,
                     segments: vec![PathSegment {
                         loc: Location::new(0, Span::new(0, 12)),
                         ident: Identifier {

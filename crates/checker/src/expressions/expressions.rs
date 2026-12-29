@@ -29,7 +29,7 @@ impl TypeChecker {
             IfDecl(node) => self.visit_if_decl_expression(node).map(Into::into),
             Invalid(_) => None,
             IntLiteral(node) => Some(visit_int_literal(node).into()),
-            Intrinsic(node) => Some(self.visit_intrinsic_call(node).into()),
+            Internal(node) => self.visit_internal(node),
             Loop(node) => self.visit_loop(node),
             Match(node) => self.visit_match_expression(node).map(Into::into),
             Path(node) => self.visit_path_expression(node, PathContext::Expr),
@@ -77,10 +77,12 @@ impl TypeChecker {
                     .get_symbol_mut(symbol_id)
                     .access()
                     .read(node.loc);
+                let ty = self.symbol_type_id(symbol_id);
+                let ty = self.types.instantiate(ty, &[]);
                 Some(ir::Identifier {
                     loc: node.loc,
                     symbol: symbol_id,
-                    ty: self.symbol_type_id(symbol_id),
+                    ty,
                 })
             }
             None => {
@@ -91,6 +93,11 @@ impl TypeChecker {
                 None
             }
         }
+    }
+
+    pub fn visit_internal(&mut self, node: ast::Internal) -> Option<ir::Expression> {
+        let mut self_ = self.with_internals_only();
+        self_.visit_expression(*node.expression)
     }
 
     pub fn visit_tuple_expression(&mut self, node: ast::TupleExpression) -> Option<ir::Expression> {

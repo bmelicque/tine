@@ -23,8 +23,6 @@ ir_enum!(
         If(IfExpression),
         Index(IndexExpression),
         IntLiteral(IntLiteral),
-        IntrinsicCall(IntrinsicCall),
-        IntrinsicConstruct(IntrinsicConstruct),
         Match(MatchExpression),
         Member(MemberExpression),
         Method(MethodExpression),
@@ -260,20 +258,6 @@ impl std::fmt::Display for IntLiteral {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.value)
     }
-}
-
-#[tree_struct]
-#[derive(Debug, Clone)]
-pub struct IntrinsicCall {
-    pub callee: FunctionSymbolId,
-    pub args: Vec<Expression>,
-}
-
-#[tree_struct]
-#[derive(Debug, Clone)]
-pub struct IntrinsicConstruct {
-    pub constructor: StructSymbolId,
-    pub fields: Vec<StructLiteralField>,
 }
 
 #[tree_struct]

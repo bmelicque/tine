@@ -60,6 +60,10 @@ export class Option {
 	}
 }
 
+/**
+ * @template Ok
+ * @template Error
+ */
 export class Result {
 	static Ok(_0) {
 		const $ = new this;
@@ -110,7 +114,7 @@ export class Json {
 	static parse(src) {
 		try {
 			const data = JSON.parse(src);
-			return Result.Ok(new Json(data))
+			return Result.Ok(data)
 		} catch (e) {
 			return Result.Error(String(e))
 		}
@@ -133,24 +137,45 @@ export class Json {
 	}
 
 	asArray() {
-		return Array.isArray(this.data) ? this.data.map((value) => new Json(value)) : undefined;
+		return Array.isArray(this.data) ? this.data : undefined;
 	}
 
 	asObject() {
 		const isObject = typeof this.data == "object" && this.data !== null && !Array.isArray(this.data);
-		return isObject ? new Json(this.data) : undefined;
+		return isObject ? this.data : undefined;
 	}
 
 	get(field) {
 		return this.data.hasOwnProperty(field) ? this.data[field] : undefined;
 	}
-
-	getValue(field) {
-		return this.data.hasOwnProperty(field) ? new Json(this.data[field]) : undefined;
-	}
 }
 
 export function parse(src) { return Json.parse(src) }
+
+export function asBool(data) {
+	return typeof data === "boolean" ? data : undefined;
+}
+
+export function asInt(data) {
+	return Number.isInteger(data) ? data : undefined;
+}
+
+export function asFloat(data) {
+	return typeof data === "number" ? data : undefined;
+}
+
+export function asStr(data) {
+	return typeof data === "string" ? data : undefined;
+}
+
+export function asArray(data) {
+	return Array.isArray(data) ? data : undefined;
+}
+
+export function asObject(data) {
+	const isObject = typeof data == "object" && data !== null && !Array.isArray(data);
+	return isObject ? data : undefined;
+}
 
 /**
  * Get the cloned value of given item.

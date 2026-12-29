@@ -23,7 +23,7 @@ ast_enum!(Expression {
     Identifier(Identifier),
     If(IfExpression),
     IntLiteral(IntLiteral),
-    Intrinsic(IntrinsicCall),
+    Internal(Internal),
     IfDecl(IfPatExpression),
     Invalid(InvalidExpression),
     Loop(Loop),
@@ -46,6 +46,12 @@ impl From<Expression> for Option<Box<Expression>> {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ArrayExpression {
     pub elements: Vec<Expression>,
+}
+
+impl ArrayExpression {
+    pub fn new(elements: Vec<Expression>, loc: Location) -> Self {
+        Self { loc, elements }
+    }
 }
 
 #[tree_struct(untyped)]
@@ -129,11 +135,29 @@ impl IntLiteral {
     }
 }
 
+/// An expression that ignores all context elements and bindings, only the
+/// built-in ones
 #[tree_struct(untyped)]
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct IntrinsicCall {
-    pub name: Identifier,
-    pub args: Vec<Expression>,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Internal {
+    #[child]
+    pub expression: Box<Expression>,
+}
+impl Internal {
+    pub fn new<E>(expression: E) -> Self
+    where
+        E: Into<Expression>,
+    {
+        let expression = expression.into();
+        Self {
+            loc: expression.loc(),
+            expression: Box::new(expression),
+        }
+    }
+
+    pub fn ident(name: &str, loc: Location) -> Self {
+        Self::new(PathExpression::from(Identifier::new(name, loc)))
+    }
 }
 
 #[tree_struct(untyped)]
@@ -415,6 +439,8 @@ pub struct StructExpression {
 #[tree_struct(untyped)]
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct PathExpression {
+    /// Cannot be set by user, force internal-only
+    pub force_internal: bool,
     pub segments: Vec<PathSegment>,
 }
 impl PathExpression {
@@ -427,7 +453,11 @@ impl From<Vec<PathSegment>> for PathExpression {
         let first_loc = segments.first().unwrap().loc;
         let last_loc = segments.last().unwrap().loc;
         let loc = Location::merge(first_loc, last_loc);
-        Self { loc, segments }
+        Self {
+            loc,
+            force_internal: false,
+            segments,
+        }
     }
 }
 impl<I: Into<PathSegment>> From<I> for PathExpression {
@@ -435,6 +465,7 @@ impl<I: Into<PathSegment>> From<I> for PathExpression {
         let segment = value.into();
         Self {
             loc: segment.loc,
+            force_internal: false,
             segments: vec![segment],
         }
     }

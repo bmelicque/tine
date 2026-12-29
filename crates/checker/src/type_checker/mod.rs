@@ -1,3 +1,4 @@
+pub mod scope;
 pub mod this;
 
 use std::{
@@ -16,7 +17,10 @@ use tine_parser::ProjectParser;
 use tine_symbols::{get_type_symbol_id, symbols::*, table::*};
 use tine_types::{store::TypeStore, types};
 
-use crate::loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader};
+use crate::{
+    loader::{CheckerLoader, LoadedModule, MockLoader, ModuleLoader},
+    type_checker::scope::Scope,
+};
 
 #[derive(Debug, Default)]
 pub struct CheckResult {
@@ -64,31 +68,6 @@ pub fn check_project(project: ProjectParser) -> CheckProjectResult {
         types: r.types,
         symbols: r.symbols,
         diagnostics,
-    }
-}
-
-pub struct ScopeGuard<'tc> {
-    tc: &'tc mut TypeChecker,
-}
-impl<'tc> ScopeGuard<'tc> {
-    pub fn new(tc: &'tc mut TypeChecker) -> Self {
-        Self { tc }
-    }
-}
-impl Drop for ScopeGuard<'_> {
-    fn drop(&mut self) {
-        self.tc.drop_scope();
-    }
-}
-impl Deref for ScopeGuard<'_> {
-    type Target = TypeChecker;
-    fn deref(&self) -> &Self::Target {
-        self.tc
-    }
-}
-impl DerefMut for ScopeGuard<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.tc
     }
 }
 
@@ -466,17 +445,6 @@ impl TypeChecker {
         self.can_be_coerced_into(got.ty(), expected, got_immutable)
     }
 
-    pub fn with_local_scope(&mut self) -> ScopeGuard<'_> {
-        self.scopes.push(Scope::new());
-        ScopeGuard { tc: self }
-    }
-    fn drop_scope(&mut self) -> Scope {
-        let scope = self.scopes.pop().unwrap();
-        for (_, &id) in &scope.bindings {
-            self.infer_symbol_type(id);
-        }
-        scope
-    }
     pub fn infer_symbol_type(&mut self, id: SymbolId) {
         let ty = self.symbol_type_id(id);
         let defined_at = self.symbols.get_symbol(id).defined_at();
@@ -498,10 +466,6 @@ impl TypeChecker {
         let previous = self.mutable_this;
         self.mutable_this = Some(mutable);
         MutableThisGuard { tc: self, previous }
-    }
-
-    pub(super) fn current_scope(&mut self) -> &mut Scope {
-        self.scopes.last_mut().unwrap()
     }
 
     pub fn error(&mut self, kind: DiagnosticKind, loc: Location) {
@@ -625,32 +589,5 @@ impl TypeChecker {
 
     pub fn unbox(self) -> (TypeStore, SymbolTable) {
         (self.types, self.symbols)
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Scope {
-    bindings: HashMap<String, SymbolId>,
-}
-
-impl Scope {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn lookup(&self, name: &str) -> Option<SymbolId> {
-        self.bindings.get(name).cloned()
-    }
-
-    pub fn bind(&mut self, name: String, id: SymbolId) {
-        self.bindings.insert(name, id);
-    }
-
-    pub fn has(&self, name: &str) -> bool {
-        self.bindings.contains_key(name)
-    }
-
-    pub fn as_bindings(self) -> HashMap<String, SymbolId> {
-        self.bindings
     }
 }
