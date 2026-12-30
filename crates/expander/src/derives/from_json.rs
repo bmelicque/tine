@@ -17,10 +17,60 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
         .filter_map(|field| Some((field.name.as_ref()?.as_str(), field.definition.as_ref()?)))
         .collect::<Vec<_>>();
 
-    let parsing = parse_raw(loc);
-    let value = result_ok(build_struct(implemented_type.name.clone(), &fields, loc));
-    let statements = vec![parsing.into(), value.into()];
-    let method = MethodDefinition {
+    let from_json_value = from_json_value(implemented_type.name.clone(), &fields, loc);
+    let from_json = from_json(implemented_type.name.clone(), loc);
+
+    Implementation {
+        loc,
+        implemented_type: Some(implemented_type),
+        param_binders,
+        body: Some(ImplementationBody {
+            loc,
+            items: vec![from_json_value, from_json],
+        }),
+    }
+}
+
+fn from_json(constructor: Identifier, loc: Location) -> MethodDefinition {
+    let parsing = VariableDeclaration {
+        loc,
+        public: true,
+        pattern: Some(Identifier::new("json", loc).into()),
+        value: Some(Expression::Match(MatchExpression {
+            loc,
+            scrutinee: Some(Box::new(Expression::Call(CallExpression {
+                loc,
+                callee: Some(Box::new(Expression::Path(PathExpression {
+                    loc,
+                    force_internal: true,
+                    segments: vec![
+                        Identifier::new("Json", loc).into(),
+                        Identifier::new("parse", loc).into(),
+                    ],
+                }))),
+                type_args: None,
+                args: vec![Identifier::new("src", loc).into()],
+            }))),
+            arms: Some(match_result(
+                loc,
+                Identifier::new("ok", loc),
+                return_result_error(Identifier::new("error", loc)),
+            )),
+        })),
+        ..Default::default()
+    };
+    let from_json = Expression::Call(CallExpression {
+        loc,
+        callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
+            constructor.into(),
+            Identifier::new("fromJsonValue", loc).into(),
+        ])))),
+        type_args: None,
+        args: vec![Identifier::new("json", loc).into()],
+    });
+    let statements = vec![parsing.into(), from_json.into()];
+
+    MethodDefinition {
         loc,
         public: true,
         static_: true,
@@ -42,44 +92,22 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
             statements,
         }))),
         ..Default::default()
-    };
-
-    Implementation {
-        loc,
-        implemented_type: Some(implemented_type),
-        param_binders,
-        body: Some(ImplementationBody {
-            loc,
-            items: vec![method],
-        }),
     }
 }
 
-/// Parse raw JSON str into a `Json` object, returning an error if needed
-fn parse_raw(loc: Location) -> VariableDeclaration {
-    let parse_src = CallExpression {
-        loc,
-        callee: Some(Box::new(Expression::Path(PathExpression {
-            loc,
-            force_internal: true,
-            segments: vec![
-                Identifier::new("Json", loc).into(),
-                Identifier::new("parse", loc).into(),
-            ],
-        }))),
-        type_args: None,
-        args: vec![Identifier::new("src", loc).into()],
-    };
-
-    let ok_as_object = Expression::Path(PathExpression::from(vec![
-        Identifier::new("ok", loc).into(),
-        Identifier::new("asObject", loc).into(),
-    ]));
-    let ok_expr = Expression::Match(MatchExpression {
+fn from_json_value(
+    constructor: Identifier,
+    fields: &[(&str, &Type)],
+    loc: Location,
+) -> MethodDefinition {
+    let as_object = Expression::Match(MatchExpression {
         loc,
         scrutinee: Some(Box::new(Expression::Call(CallExpression {
             loc,
-            callee: Some(Box::new(ok_as_object)),
+            callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
+                Identifier::new("src", loc).into(),
+                Identifier::new("asObject", loc).into(),
+            ])))),
             type_args: None,
             args: vec![],
         }))),
@@ -89,17 +117,36 @@ fn parse_raw(loc: Location) -> VariableDeclaration {
             return_result_error(StringLiteral::new("expected a JSON object", loc)),
         )),
     });
-    let err_expr = return_result_error(Identifier::new("error", loc));
+    let json = VariableDeclaration {
+        loc,
+        pattern: Some(Identifier::new("object", loc).into()),
+        value: Some(as_object.into()),
+        ..Default::default()
+    };
+    let value = result_ok(build_struct(constructor, fields, loc));
+    let statements = vec![json.into(), value.into()];
 
-    VariableDeclaration {
+    MethodDefinition {
         loc,
         public: true,
-        pattern: Some(Identifier::new("json", loc).into()),
-        value: Some(Expression::Match(MatchExpression {
+        static_: true,
+        name: Some(Identifier::new("fromJsonValue", loc)),
+        params: Some(FunctionParams {
             loc,
-            scrutinee: Some(Box::new(parse_src.into())),
-            arms: Some(match_result(loc, ok_expr, err_expr)),
+            params: vec![FunctionParam::full(
+                Identifier::new("src", loc),
+                Identifier::new("Json", loc),
+            )],
+        }),
+        return_type: Some(Type::Result(ResultType {
+            loc,
+            error: Some(Box::new(Identifier::new("str", loc).into())),
+            ok: Some(Box::new(Identifier::new("Self", loc).into())),
         })),
+        body: Some(Box::new(Expression::Block(BlockExpression {
+            loc,
+            statements,
+        }))),
         ..Default::default()
     }
 }
@@ -118,7 +165,7 @@ fn build_struct(constructor: Identifier, fields: &[(&str, &Type)], loc: Location
 /// Build a struct field like this:
 ///
 /// ```tine
-/// $field: match json.get($field) {
+/// $field: match src.get($field) {
 ///     Some(some) => match $Type.fromJson(some) {
 ///         Ok(ok) => ok
 ///         Error(error) => { return Error(error) }
@@ -127,11 +174,10 @@ fn build_struct(constructor: Identifier, fields: &[(&str, &Type)], loc: Location
 /// }
 /// ```
 fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExprField> {
-    // `json.get($key)`
-    let json_get_key = CallExpression {
+    let json_get_field = CallExpression {
         loc,
         callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
-            Identifier::new("json", loc).into(),
+            Identifier::new("object", loc).into(),
             Identifier::new("get", loc).into(),
         ])))),
         type_args: None,
@@ -153,7 +199,7 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
     ));
     let value = MatchExpression {
         loc,
-        scrutinee: Some(Box::new(Expression::Call(json_get_key))),
+        scrutinee: Some(Box::new(Expression::Call(json_get_field))),
         arms: Some(match_option(loc, some_expr, none_expr)),
     };
 
@@ -164,9 +210,9 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
     })
 }
 
-// ----------------------------------
-// -- Generating `T.fromJson(raw)` --
-// ----------------------------------
+// ---------------------------------------
+// -- Generating `T.fromJsonValue(raw)` --
+// ---------------------------------------
 
 fn type_from_json(type_: &Type, loc: Location) -> Option<Expression> {
     match type_ {
@@ -190,7 +236,7 @@ fn array_type_from_json(t: &ArrayType, loc: Location) -> Option<Expression> {
                 ident: Identifier::new("Array", loc),
                 generic_args: Some(vec![t.element.as_deref()?.clone()]),
             },
-            Identifier::new("fromJson", loc).into(),
+            Identifier::new("fromJsonValue", loc).into(),
         ],
     };
     Some(Expression::Call(CallExpression {
@@ -205,7 +251,7 @@ fn named_type_from_json(t: &NamedType, loc: Location) -> Expression {
         loc,
         callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
             t.name.clone().into(),
-            Identifier::new("fromJson", loc).into(),
+            Identifier::new("fromJsonValue", loc).into(),
         ])))),
         type_args: None,
         args: vec![Identifier::new("some", loc).into()],
@@ -214,14 +260,18 @@ fn named_type_from_json(t: &NamedType, loc: Location) -> Expression {
 fn option_from_json(t: &OptionType, loc: Location) -> Expression {
     Expression::Call(CallExpression {
         loc,
-        callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
-            PathSegment {
-                loc,
-                ident: Identifier::new("Option", loc),
-                generic_args: t.base.clone().map(|t| vec![*t]),
-            },
-            Identifier::new("fromjson", loc).into(),
-        ])))),
+        callee: Some(Box::new(Expression::Path(PathExpression {
+            loc,
+            force_internal: true,
+            segments: vec![
+                PathSegment {
+                    loc,
+                    ident: Identifier::new("Option", loc),
+                    generic_args: t.base.clone().map(|t| vec![*t]),
+                },
+                Identifier::new("fromJsonValue", loc).into(),
+            ],
+        }))),
         type_args: None,
         args: vec![Identifier::new("some", loc).into()],
     })

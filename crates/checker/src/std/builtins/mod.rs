@@ -49,6 +49,9 @@ impl TypeChecker {
             &["src"],
             return_type,
         );
+
+        let json = self.types.well_known("Json");
+        self.add_static_method(symbol, "fromJsonValue", vec![json], &["src"], return_type);
     }
 
     fn to_string_builtin(&mut self, names: &[&str]) {

@@ -51,17 +51,10 @@ impl TypeChecker {
         let json_option = self.types.to_option(ty);
         self.add_method(
             json_object_symbol,
-            "getValue",
-            vec![TypeStore::STRING],
-            &["key"],
-            json_option,
-        );
-        self.add_method(
-            json_object_symbol,
             "get",
             vec![TypeStore::STRING],
             &["key"],
-            str_option,
+            json_option,
         );
     }
 }

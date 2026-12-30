@@ -2,10 +2,10 @@ mod array;
 mod json;
 mod map;
 mod option;
+mod primitives;
 mod result;
 
 use std::collections::HashMap;
-use swc_common::DUMMY_SP;
 use swc_ecma_ast as swc;
 use tine_ir as ir;
 use tine_symbols::{symbols::*, table::SymbolTable};
@@ -14,6 +14,7 @@ use tine_types::types;
 use crate::codegen::{
     expressions::ExpressionResult,
     utils::{ident_from_str, internal_method_call, member},
+    wellknown::primitives::hash_primitive,
     CodeGenerator,
 };
 
@@ -55,42 +56,6 @@ impl WellknownSymbols {
 
         self.eq_trait(symbols);
         self.hash_trait(symbols);
-    }
-
-    fn bool(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "bool") else {
-            return;
-        };
-
-        self.register_method(symbols, &symbol.methods, "eq", primitive_eq);
-        self.register_method(symbols, &symbol.methods, "hash", hash_bool);
-    }
-
-    fn float(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "float") else {
-            return;
-        };
-
-        self.register_method(symbols, &symbol.methods, "eq", primitive_eq);
-        self.register_method(symbols, &symbol.methods, "hash", hash_float);
-    }
-
-    fn int(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "int") else {
-            return;
-        };
-
-        self.register_method(symbols, &symbol.methods, "eq", primitive_eq);
-        self.register_method(symbols, &symbol.methods, "hash", hash_int);
-    }
-
-    fn string(&mut self, symbols: &SymbolTable) {
-        let Some(symbol) = symbols.find::<PrimitiveTypeSymbolId, _>(|s| s.name() == "str") else {
-            return;
-        };
-
-        self.register_method(symbols, &symbol.methods, "eq", primitive_eq);
-        self.register_method(symbols, &symbol.methods, "hash", hash_string);
     }
 
     fn functions(&mut self, symbols: &SymbolTable) {
@@ -135,25 +100,25 @@ impl WellknownSymbols {
             .expect(&format!("expected to find method `{name}`"));
         self.methods.insert(method, transformer);
     }
+
+    fn register_static_method(
+        &mut self,
+        symbols: &SymbolTable,
+        methods: &[MethodSymbolId],
+        name: &str,
+        transformer: CallTransformer,
+    ) {
+        let method = methods
+            .iter()
+            .find(|m| symbols.get(**m).name() == name)
+            .cloned()
+            .expect(&format!("expected to find method `{name}`"));
+        self.calls.insert(method.into(), transformer);
+    }
 }
 
 fn log_transformer(_gen: &mut CodeGenerator, _expr: ir::Identifier) -> swc::Expr {
     member(ident_from_str("console"), "log").into()
-}
-
-fn primitive_eq(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    let left_result = gen.handle_expression(*method.host.unwrap());
-    let mut prelim_stmts = left_result.prelim_stmts;
-    let right_result = gen.handle_expression(method.args.unwrap().remove(0));
-    prelim_stmts.extend(right_result.prelim_stmts);
-    let expr = swc::Expr::Bin(swc::BinExpr {
-        span: DUMMY_SP,
-        op: swc::BinaryOp::EqEqEq,
-        left: Box::new(left_result.expr),
-        right: Box::new(right_result.expr),
-    });
-
-    ExpressionResult { prelim_stmts, expr }
 }
 
 fn eq_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
@@ -165,30 +130,6 @@ fn eq_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> Expressi
     ExpressionResult { prelim_stmts, expr }
 }
 
-fn hash_primitive(
-    gen: &mut CodeGenerator,
-    method: ir::MethodExpression,
-    name: &str,
-) -> ExpressionResult {
-    let result = gen.handle_expression(*method.host.unwrap());
-    let expr = internal_method_call(name, vec![result.expr.into()]).into();
-    ExpressionResult {
-        prelim_stmts: result.prelim_stmts,
-        expr,
-    }
-}
-fn hash_bool(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    hash_primitive(gen, method, "hashBool")
-}
-fn hash_float(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    hash_primitive(gen, method, "hashFloat")
-}
-fn hash_int(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    hash_primitive(gen, method, "hashInt")
-}
-fn hash_string(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
-    hash_primitive(gen, method, "hashString")
-}
 fn hash_generic(gen: &mut CodeGenerator, method: ir::MethodExpression) -> ExpressionResult {
     hash_primitive(gen, method, "hashAny")
 }

@@ -15,26 +15,14 @@ impl WellknownSymbols {
             .find_id::<StructSymbolId, _>(|s| s.defined_at.module() == 0 && s.name() == "Array")
             .expect("expected `Array` symbol to exist");
         let symbol = symbols.get(symbol_id);
+        let methods = &symbol.methods;
 
-        self.register_method(symbols, &symbol.methods, "len", array_len);
-        self.register_method(symbols, &symbol.methods, "get", array_get);
-        self.register_method(symbols, &symbol.methods, "set", array_set);
+        self.register_method(symbols, methods, "len", array_len);
+        self.register_method(symbols, methods, "get", array_get);
+        self.register_method(symbols, methods, "set", array_set);
 
-        let from_json = symbol
-            .methods
-            .iter()
-            .find(|m| symbols.get(**m).name == "fromJson")
-            .copied()
-            .expect("expected `Array.fromJson` method to exist");
-        self.calls.insert(from_json.into(), array_from_json);
-        let from_json_value = symbol
-            .methods
-            .iter()
-            .find(|m| symbols.get(**m).name == "fromJsonValue")
-            .copied()
-            .expect("expected `Array.fromJsonValue` method to exist");
-        self.calls
-            .insert(from_json_value.into(), array_from_json_value);
+        self.register_static_method(symbols, methods, "fromJson", array_from_json);
+        self.register_static_method(symbols, methods, "fromJsonValue", array_from_json_value);
 
         self.type_casts.insert(symbol_id.into(), array_type_cast);
     }

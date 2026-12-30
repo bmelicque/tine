@@ -206,6 +206,66 @@ export function cloneArray(a) {
 	return out;
 }
 
+/***************************
+ *	WRAPPERS FOR JS TYPES  *
+ ***************************/
+
+export class Bool extends Boolean {
+	static fromJson(T, src) {
+		try {
+			return this.fromJsonValue(T, JSON.parse(src));
+		} catch (e) {
+			return Result.Error(String(e));
+		}
+	}
+
+	static fromJsonValue(T, src) {
+		return typeof src === "boolean" ? Result.Ok(src) : Result.Error("expected a bool");
+	}
+}
+
+export class Int extends Number {
+	static fromJson(T, src) {
+		try {
+			return this.fromJsonValue(T, JSON.parse(src));
+		} catch (e) {
+			return Result.Error(String(e));
+		}
+	}
+
+	static fromJsonValue(T, src) {
+		return typeof src === "number" && Number.isInteger(src) ? Result.Ok(src) : Result.Error("expected an integer");
+	}
+}
+
+export class Float extends Number {
+	static fromJson(T, src) {
+		try {
+			return this.fromJsonValue(T, JSON.parse(src));
+		} catch (e) {
+			return Result.Error(String(e));
+		}
+	}
+
+	static fromJsonValue(T, src) {
+		return typeof src === "number" ? Result.Ok(src) : Result.Error("expected a float");
+	}
+}
+
+export class Str extends String {
+	static fromJson(T, src) {
+		try {
+			return this.fromJsonValue(T, JSON.parse(src));
+		} catch (e) {
+			return Result.Error(String(e));
+		}
+	}
+
+	static fromJsonValue(T, src) {
+		return typeof src === "string" ? Result.Ok(src) : Result.Error("expected a string");
+	}
+}
+
 export class _Array extends Array {
 	static fromJson(T, src) {
 		try {
@@ -223,7 +283,7 @@ export class _Array extends Array {
 			if (result.$tag !== 0) return Result.Error(result._0);
 			array.push(result._0);
 		}
-		return array;
+		return Result.Ok(array);
 	}
 
 	len() { return this.length }
@@ -243,6 +303,9 @@ export function setArrayAt(array, index, value) {
 	return isInBounds;
 }
 
+/***********************
+ *	DOM MANIPULATIONS  *
+ ***********************/
 
 /**
  * Create a DOM Element, possibly reactive depending on the params used at creation.

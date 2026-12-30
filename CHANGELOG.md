@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Fixed type instantiation and monomorphization
 - Fixed generated code for methods returning `Option`
 - Fixed `match` arms lowering
+- Fixed emitted primitive wrappers
 
 ## [0.3.2] - 2026-12-21
 
