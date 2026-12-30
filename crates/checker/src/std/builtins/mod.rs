@@ -97,6 +97,23 @@ impl TypeChecker {
             return_type: map_type_param.id,
         });
         self.add_method(enum_id, "map", vec![map_type], &["f"], map_type_param.id);
+
+        let return_type = self.result_type(ty, TypeStore::STRING);
+        self.add_static_method(
+            enum_id,
+            "fromJson",
+            vec![TypeStore::STRING],
+            &["src"],
+            return_type,
+        );
+        let json_type = self.types.well_known("Json");
+        self.add_static_method(
+            enum_id,
+            "fromJsonValue",
+            vec![json_type],
+            &["src"],
+            return_type,
+        );
     }
 
     fn variant_with_arg(

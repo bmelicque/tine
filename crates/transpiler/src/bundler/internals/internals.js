@@ -16,6 +16,10 @@ export class Option {
 		return $;
 	}
 
+	static fromJson(T, src) { return T.fromJson(src) }
+
+	static fromJsonValue(T, src) { return T.fromJson(src) }
+
 	/**
 	 * @template T
 	 * @param {T | undefined} value 
