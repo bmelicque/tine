@@ -9,8 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 ### Added
 
 - Added `Self` type and made it 'not safe' for trait objects
-- Added `FromJson` trait, with incomplete `@derive` for structs
-- Added `fromJson` and `fromJsonValue` to `Array`
+- Added `FromJson` trait, with `@derive` for structs
+- Added `FromJson` implementation to existing types
 - Added optimizations for emitted `Json` and `JsonObject`
 
 ### Changed
