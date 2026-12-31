@@ -1,9 +1,19 @@
 use tine_ast::*;
-use tine_common::locations::{Locatable, Location};
+use tine_common::{
+    diagnostics::DiagnosticKind,
+    locations::{Locatable, Location},
+};
 
-use crate::derives::common::{derive_implemented_type, derive_param_binders};
+use crate::{
+    derives::common::{derive_implemented_type, derive_param_binders},
+    expander::Expander,
+};
 
-pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
+pub fn derive_struct(
+    exp: &mut Expander,
+    def: &StructDefinition,
+    at: Location,
+) -> Option<Implementation> {
     let loc = at.zeroed();
 
     let implemented_type = derive_implemented_type(&def.name, &def.params, loc);
@@ -17,10 +27,10 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
         .filter_map(|field| Some((field.name.as_ref()?.as_str(), field.definition.as_ref()?)))
         .collect::<Vec<_>>();
 
-    let from_json_value = from_json_value(implemented_type.name.clone(), &fields, loc);
+    let from_json_value = from_json_value(exp, implemented_type.name.clone(), &fields, loc)?;
     let from_json = from_json(implemented_type.name.clone(), loc);
 
-    Implementation {
+    Some(Implementation {
         loc,
         implemented_type: Some(implemented_type),
         param_binders,
@@ -28,7 +38,7 @@ pub fn derive_struct(def: &StructDefinition, at: Location) -> Implementation {
             loc,
             items: vec![from_json_value, from_json],
         }),
-    }
+    })
 }
 
 fn from_json(constructor: Identifier, loc: Location) -> MethodDefinition {
@@ -96,10 +106,11 @@ fn from_json(constructor: Identifier, loc: Location) -> MethodDefinition {
 }
 
 fn from_json_value(
+    exp: &mut Expander,
     constructor: Identifier,
     fields: &[(&str, &Type)],
     loc: Location,
-) -> MethodDefinition {
+) -> Option<MethodDefinition> {
     let as_object = Expression::Match(MatchExpression {
         loc,
         scrutinee: Some(Box::new(Expression::Call(CallExpression {
@@ -123,10 +134,10 @@ fn from_json_value(
         value: Some(as_object.into()),
         ..Default::default()
     };
-    let value = result_ok(build_struct(constructor, fields, loc));
+    let value = result_ok(build_struct(exp, constructor, fields, loc)?);
     let statements = vec![json.into(), value.into()];
 
-    MethodDefinition {
+    Some(MethodDefinition {
         loc,
         public: true,
         static_: true,
@@ -148,18 +159,23 @@ fn from_json_value(
             statements,
         }))),
         ..Default::default()
-    }
+    })
 }
 
-fn build_struct(constructor: Identifier, fields: &[(&str, &Type)], loc: Location) -> Expression {
-    Expression::Struct(StructExpression {
+fn build_struct(
+    exp: &mut Expander,
+    constructor: Identifier,
+    fields: &[(&str, &Type)],
+    loc: Location,
+) -> Option<Expression> {
+    Some(Expression::Struct(StructExpression {
         loc,
         constructor: constructor.into(),
         fields: fields
             .into_iter()
-            .filter_map(|f| build_struct_field(f, loc))
-            .collect(),
-    })
+            .map(|f| build_struct_field(exp, f, loc))
+            .collect::<Option<Vec<_>>>()?,
+    }))
 }
 
 /// Build a struct field like this:
@@ -173,7 +189,11 @@ fn build_struct(constructor: Identifier, fields: &[(&str, &Type)], loc: Location
 ///     None => return Error("missing field '$field'")
 /// }
 /// ```
-fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExprField> {
+fn build_struct_field(
+    exp: &mut Expander,
+    field: &(&str, &Type),
+    loc: Location,
+) -> Option<StructExprField> {
     let json_get_field = CallExpression {
         loc,
         callee: Some(Box::new(Expression::Path(PathExpression::from(vec![
@@ -184,7 +204,7 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
         args: vec![StringLiteral::new(field.0, loc).into()],
     };
 
-    let some_expr = field_value_from_json(field.1, loc)?;
+    let some_expr = field_value_from_json(exp, field.1, loc)?;
     let none_expr = return_result_error(StringLiteral::new(
         format!("missing field '{}'", field.0),
         loc,
@@ -202,14 +222,14 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
     })
 }
 
-fn field_value_from_json(type_: &Type, loc: Location) -> Option<Expression> {
+fn field_value_from_json(exp: &mut Expander, type_: &Type, loc: Location) -> Option<Expression> {
     if let Type::Tuple(type_) = type_ {
-        return tuple_value_from_json(type_, loc);
+        return tuple_value_from_json(exp, type_, loc);
     }
 
     Some(Expression::from(MatchExpression {
         loc,
-        scrutinee: Some(Box::new(type_from_json(type_, loc)?)),
+        scrutinee: Some(Box::new(type_from_json(exp, type_, loc)?)),
         arms: Some(match_result(
             loc,
             Identifier::new("ok", loc),
@@ -218,11 +238,15 @@ fn field_value_from_json(type_: &Type, loc: Location) -> Option<Expression> {
     }))
 }
 
-fn tuple_value_from_json(type_: &TupleType, loc: Location) -> Option<Expression> {
+fn tuple_value_from_json(
+    exp: &mut Expander,
+    type_: &TupleType,
+    loc: Location,
+) -> Option<Expression> {
     let elements = type_
         .elements
         .iter()
-        .map(|type_| field_value_from_json(type_, loc))
+        .map(|type_| field_value_from_json(exp, type_, loc))
         .collect::<Vec<_>>()
         .into_iter()
         .collect::<Option<Vec<_>>>()?;
@@ -234,14 +258,26 @@ fn tuple_value_from_json(type_: &TupleType, loc: Location) -> Option<Expression>
 // -- Generating `T.fromJsonValue(raw)` --
 // ---------------------------------------
 
-fn type_from_json(type_: &Type, loc: Location) -> Option<Expression> {
+fn type_from_json(exp: &mut Expander, type_: &Type, loc: Location) -> Option<Expression> {
     match type_ {
         Type::Array(t) => array_type_from_json(t, loc),
-        Type::Function(_) => None,
-        Type::Map(_) => None,
+        Type::Function(_) => {
+            let type_desc = "function types".to_string();
+            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            None
+        }
+        Type::Map(_) => {
+            let type_desc = "map types".to_string();
+            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            None
+        }
         Type::Named(t) => Some(named_type_from_json(t, loc)),
         Type::Option(t) => Some(option_from_json(t, loc)),
-        Type::Result(_) => None,
+        Type::Result(_) => {
+            let type_desc = "result types".to_string();
+            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            None
+        }
         Type::Tuple(_) => unreachable!("tuple type should be handled before this function"),
     }
 }

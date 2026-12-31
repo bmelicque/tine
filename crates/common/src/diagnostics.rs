@@ -88,6 +88,9 @@ pub enum DiagnosticKind {
     ExpectedValueGotType,
     ExpectedVariantUnit,
     FieldIsPrivate(String),
+    FromJsonInvalidField {
+        type_desc: String,
+    },
     HostMutation,
     ItemDoesNotExist(String),
     ItemIsPrivate(String),
@@ -258,6 +261,9 @@ impl Display for DiagnosticKind {
             Self::ExpectedValueGotType => write!(f, "expected a value but got a type"),
             Self::ExpectedVariantUnit => write!(f, "expected unit variant"),
             Self::FieldIsPrivate(s) => write!(f, "field `{}` is private", s),
+            Self::FromJsonInvalidField { type_desc } => {
+                write!(f, "{type_desc} do not implement `FromJson`")
+            }
             Self::HostMutation => write!(f, "cannot mutate method host in a non-mut method"),
             Self::ItemDoesNotExist(s) => write!(f, "item `{}` does not exist in this module", s),
             Self::ItemIsPrivate(s) => write!(f, "item `{}` is private", s),
