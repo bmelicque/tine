@@ -184,15 +184,7 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
         args: vec![StringLiteral::new(field.0, loc).into()],
     };
 
-    let some_expr = MatchExpression {
-        loc,
-        scrutinee: Some(Box::new(type_from_json(field.1, loc)?)),
-        arms: Some(match_result(
-            loc,
-            Identifier::new("ok", loc),
-            return_result_error(Identifier::new("error", loc)),
-        )),
-    };
+    let some_expr = field_value_from_json(field.1, loc)?;
     let none_expr = return_result_error(StringLiteral::new(
         format!("missing field '{}'", field.0),
         loc,
@@ -210,6 +202,34 @@ fn build_struct_field(field: &(&str, &Type), loc: Location) -> Option<StructExpr
     })
 }
 
+fn field_value_from_json(type_: &Type, loc: Location) -> Option<Expression> {
+    if let Type::Tuple(type_) = type_ {
+        return tuple_value_from_json(type_, loc);
+    }
+
+    Some(Expression::from(MatchExpression {
+        loc,
+        scrutinee: Some(Box::new(type_from_json(type_, loc)?)),
+        arms: Some(match_result(
+            loc,
+            Identifier::new("ok", loc),
+            return_result_error(Identifier::new("error", loc)),
+        )),
+    }))
+}
+
+fn tuple_value_from_json(type_: &TupleType, loc: Location) -> Option<Expression> {
+    let elements = type_
+        .elements
+        .iter()
+        .map(|type_| field_value_from_json(type_, loc))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect::<Option<Vec<_>>>()?;
+
+    Some(Expression::Tuple(TupleExpression { loc, elements }))
+}
+
 // ---------------------------------------
 // -- Generating `T.fromJsonValue(raw)` --
 // ---------------------------------------
@@ -222,8 +242,7 @@ fn type_from_json(type_: &Type, loc: Location) -> Option<Expression> {
         Type::Named(t) => Some(named_type_from_json(t, loc)),
         Type::Option(t) => Some(option_from_json(t, loc)),
         Type::Result(_) => None,
-        // FIXME:
-        Type::Tuple(_) => None,
+        Type::Tuple(_) => unreachable!("tuple type should be handled before this function"),
     }
 }
 fn array_type_from_json(t: &ArrayType, loc: Location) -> Option<Expression> {
