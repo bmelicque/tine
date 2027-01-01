@@ -1,7 +1,6 @@
 use tine_ast::*;
-use tine_common::diagnostics::DiagnosticKind;
 
-use crate::expander::Expander;
+use crate::{diagnostics::ExpanderError, expander::Expander};
 
 impl Expander {
     pub fn expand_statement(&mut self, node: Statement) -> Vec<Statement> {
@@ -64,9 +63,10 @@ impl Expander {
             .into_iter()
             .filter_map(|m| Some((m.name.clone()?, m.args.clone())))
             .flat_map(|(n, args)| match n.as_str() {
-                "derive" => self.derive_struct(n, args, &node),
-                _ => {
-                    self.error(n.loc, DiagnosticKind::UnknownMacro);
+                "derive" => self.derive_struct(args, &node),
+                name => {
+                    let attribute_name = name.to_string();
+                    self.error(n.loc, ExpanderError::UnknownAttribute { attribute_name });
                     vec![]
                 }
             })
@@ -86,9 +86,10 @@ impl Expander {
             .into_iter()
             .filter_map(|m| Some((m.name.clone()?, m.args.clone())))
             .flat_map(|(n, args)| match n.as_str() {
-                "derive" => self.derive_enum(n, args, &node),
-                _ => {
-                    self.error(n.loc, DiagnosticKind::UnknownMacro);
+                "derive" => self.derive_enum(args, &node),
+                name => {
+                    let attribute_name = name.to_string();
+                    self.error(n.loc, ExpanderError::UnknownAttribute { attribute_name });
                     vec![]
                 }
             })

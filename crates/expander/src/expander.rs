@@ -1,7 +1,9 @@
 use tine_common::{
-    diagnostics::{Diagnostic, DiagnosticKind},
+    diagnostics::{Diagnostic, DiagnosticLevel},
     locations::Location,
 };
+
+use crate::diagnostics::ExpanderError;
 
 #[derive(Default)]
 pub(crate) struct Expander {
@@ -13,7 +15,11 @@ impl Expander {
         Self::default()
     }
 
-    pub fn error(&mut self, at: Location, kind: DiagnosticKind) {
-        self.diagnostics.push(Diagnostic::error(at, kind));
+    pub fn error(&mut self, at: Location, error: ExpanderError) {
+        self.diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Error,
+            loc: at,
+            message: error.message(),
+        });
     }
 }

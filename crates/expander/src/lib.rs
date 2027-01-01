@@ -1,4 +1,5 @@
 mod derives;
+mod diagnostics;
 mod expander;
 mod expressions;
 mod items;

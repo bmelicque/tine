@@ -64,9 +64,6 @@ pub enum DiagnosticKind {
     ExpectedValueGotType,
     ExpectedVariantUnit,
     FieldIsPrivate(String),
-    FromJsonInvalidField {
-        type_desc: String,
-    },
     HostMutation,
     ItemDoesNotExist(String),
     ItemIsPrivate(String),
@@ -95,7 +92,6 @@ pub enum DiagnosticKind {
         left_name: String,
         right_name: String,
     },
-    MissingArguments,
     MissingExpression,
     MissingMembers(Vec<String>),
     MixedConcreteAndGenericTypeArgs,
@@ -135,7 +131,6 @@ pub enum DiagnosticKind {
     UnexpectedType,
     UnexpectedTypeParams,
     UnknownDeriveArgument,
-    UnknownMacro,
     UnknownMember {
         member: String,
     },
@@ -190,9 +185,6 @@ impl Display for DiagnosticKind {
             Self::ExpectedValueGotType => write!(f, "expected a value but got a type"),
             Self::ExpectedVariantUnit => write!(f, "expected unit variant"),
             Self::FieldIsPrivate(s) => write!(f, "field `{}` is private", s),
-            Self::FromJsonInvalidField { type_desc } => {
-                write!(f, "{type_desc} do not implement `FromJson`")
-            }
             Self::HostMutation => write!(f, "cannot mutate method host in a non-mut method"),
             Self::ItemDoesNotExist(s) => write!(f, "item `{}` does not exist in this module", s),
             Self::ItemIsPrivate(s) => write!(f, "item `{}` is private", s),
@@ -242,7 +234,6 @@ impl Display for DiagnosticKind {
                     left_name, right_name
                 )
             }
-            Self::MissingArguments => write!(f, "expected call arguments"),
             Self::MissingExpression => write!(f, "expected expression"),
             Self::MissingMembers(m) => write!(f, "missing members {}", list(&m.into_iter().map(|s| format!("`{}`", s)).collect::<Vec<_>>())),
             Self::MixedConcreteAndGenericTypeArgs => write!(f ,"mixed concrete type args with non-concrete types"),
@@ -277,7 +268,6 @@ impl Display for DiagnosticKind {
             }
             Self::UnexpectedType => write!(f, "unexpected type"),
             Self::UnexpectedTypeParams => write!(f, "unexpected type parameters"),
-            Self::UnknownMacro => write!(f, "unknown macro"),
             Self::UnknownDeriveArgument => write!(f, "unknown derive argument"),
             Self::UnknownMember { member } => {
                 write!(f, "unknown member `{}`", member)

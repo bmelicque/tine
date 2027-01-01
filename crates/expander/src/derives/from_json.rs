@@ -1,11 +1,9 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
 use crate::{
     derives::common::{derive_implemented_type, derive_param_binders},
+    diagnostics::ExpanderError,
     expander::Expander,
 };
 
@@ -263,19 +261,19 @@ fn type_from_json(exp: &mut Expander, type_: &Type, loc: Location) -> Option<Exp
         Type::Array(t) => array_type_from_json(t, loc),
         Type::Function(_) => {
             let type_desc = "function types".to_string();
-            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            exp.error(loc, ExpanderError::TypeNotFromJson { type_desc });
             None
         }
         Type::Map(_) => {
             let type_desc = "map types".to_string();
-            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            exp.error(loc, ExpanderError::TypeNotFromJson { type_desc });
             None
         }
         Type::Named(t) => Some(named_type_from_json(t, loc)),
         Type::Option(t) => Some(option_from_json(t, loc)),
         Type::Result(_) => {
             let type_desc = "result types".to_string();
-            exp.error(loc, DiagnosticKind::FromJsonInvalidField { type_desc });
+            exp.error(loc, ExpanderError::TypeNotFromJson { type_desc });
             None
         }
         Type::Tuple(_) => unreachable!("tuple type should be handled before this function"),
