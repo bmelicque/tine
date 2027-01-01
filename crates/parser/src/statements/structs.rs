@@ -1,12 +1,9 @@
 use std::ops::Range;
 
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_struct_definition(
@@ -36,8 +33,9 @@ impl Parser<'_> {
         let (body, end) = self.parse_struct_items().unzip();
 
         if body.is_none() {
+            let expected = vec![Token::LBrace];
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingBody, loc);
+            self.error(SyntaxError::ExpectedToken { expected }, loc);
         }
 
         let loc = end.map_or(loc, |e| Location::merge(loc, e));
@@ -93,9 +91,8 @@ impl Parser<'_> {
             &[Token::Newline, Token::Comma, Token::RBrace],
         );
         if let Err(skipped) = colon {
-            let error = DiagnosticKind::ExpectedToken {
-                expected: vec![":".into()],
-            };
+            let expected = vec![Token::Colon];
+            let error = SyntaxError::ExpectedToken { expected };
             let loc = self.localize(skipped);
             self.error(error, loc);
             return Some(StructDefinitionField {
@@ -110,7 +107,7 @@ impl Parser<'_> {
         let definition = self.parse_type();
         if definition.is_none() {
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingType, loc);
+            self.error(SyntaxError::ExpectedType, loc);
         }
 
         let loc = match (pub_loc, &definition) {

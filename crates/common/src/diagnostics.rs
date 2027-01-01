@@ -6,16 +6,7 @@ use crate::locations::Location;
 pub struct Diagnostic {
     pub level: DiagnosticLevel,
     pub loc: Location,
-    pub kind: DiagnosticKind,
-}
-impl Diagnostic {
-    pub fn error(at: Location, kind: DiagnosticKind) -> Self {
-        Self {
-            level: DiagnosticLevel::Error,
-            loc: at,
-            kind,
-        }
-    }
+    pub message: String,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -38,17 +29,11 @@ pub enum DiagnosticKind {
         expected: usize,
         got: usize,
     },
-    CannotFindModule {
-        name: String,
-    },
     CannotFindName {
         name: String,
     },
     CannotInferType,
     DuplicateAttribute {
-        name: String,
-    },
-    DuplicateFieldName {
         name: String,
     },
     DuplicateIdentifier {
@@ -60,30 +45,21 @@ pub enum DiagnosticKind {
     DuplicateMethodName {
         name: String,
     },
-    ExpectedBlock,
     ExpectedBool {
         got: String,
     },
     ExpectedEnum,
     ExpectedFunctionGotType,
-    ExpectedMapKey,
     ExpectedMember,
     ExpectedNumber {
         got: String,
     },
     ExpectedStruct,
     ExpectedStructGotEnum,
-    ExpectedStructLikeBody,
-    ExpectedToken {
-        expected: Vec<String>,
-    },
     ExpectedTrait,
     ExpectedTuple {
         got: String,
     },
-    ExpectedTupleLikeBody,
-    ExpectedType,
-    ExpectedTypeAnnotation,
     ExpectedTypeGotValue,
     ExpectedValueGotType,
     ExpectedVariantUnit,
@@ -106,7 +82,6 @@ pub enum DiagnosticKind {
         type_name: String,
     },
     InvalidTypeConstructor,
-    IrrefutablePatternExpected,
     MethodIsPrivate(String),
     MethodExistsButWrongConstraints {
         host: String,
@@ -116,24 +91,13 @@ pub enum DiagnosticKind {
         expected: String,
         got: String,
     },
-    MismatchedTags {
-        open: String,
-        close: String,
-    },
     MismatchedTypes {
         left_name: String,
         right_name: String,
     },
     MissingArguments,
-    MissingBody,
-    MissingCloseTag,
-    MissingConsequent,
     MissingExpression,
     MissingMembers(Vec<String>),
-    MissingName,
-    MissingParams,
-    MissingPattern,
-    MissingType,
     MixedConcreteAndGenericTypeArgs,
     MutatingMethodOnImmutable,
     NegativeTupleIndex,
@@ -158,30 +122,16 @@ pub enum DiagnosticKind {
         method_name: String,
     },
     PubMut,
-    RefutablePatternExpected,
-    StaticMutMethod,
     TooManyParams {
         expected: usize,
         got: usize,
     },
     TraitNotAllowedInExpression,
-    TypeDoesNotImplementTrait {
-        type_name: String,
-        trait_name: String,
-    },
-    TypeDoesNotMatchHint,
     TypeTakesNoArguments {
         type_name: String,
         got: usize,
     },
-    UnexpectedCallback {
-        expected: String,
-    },
-    UnexpectedExpression,
     UnexpectedModuleTree,
-    UnexpectedToken {
-        token: String,
-    },
     UnexpectedType,
     UnexpectedTypeParams,
     UnknownDeriveArgument,
@@ -211,18 +161,12 @@ impl Display for DiagnosticKind {
             Self::CallbackParamCountMismatch { expected, got } => {
                 write!(f, "expected {} param(s) but got {}", expected, got)
             }
-            Self::CannotFindModule { name } => {
-                write!(f, "cannot find module `{}`", name)
-            }
             Self::CannotFindName { name } => {
                 write!(f, "cannot find name `{}` in scope", name)
             }
             Self::CannotInferType => write!(f, "cannot infer type"),
             Self::DuplicateAttribute { name } => {
                 write!(f, "duplicate attribute: `{}`", name)
-            }
-            Self::DuplicateFieldName { name } => {
-                write!(f, "duplicate field: `{}`", name)
             }
             Self::DuplicateIdentifier { name } => {
                 write!(f, "duplicate identifier: `{}`", name)
@@ -233,30 +177,15 @@ impl Display for DiagnosticKind {
             Self::DuplicateMethodName { name } => {
                 write!(f, "duplicate method: `{}`", name)
             }
-            Self::ExpectedBlock  => write!(f, "expected a block expression"),
             Self::ExpectedBool { got } => write!(f, "expected bool but got `{}`", got),
             Self::ExpectedEnum => write!(f, "expected an enum"),
             Self::ExpectedFunctionGotType => write!(f, "expected a function but got a type"),
-            Self::ExpectedMapKey => write!(f, "expected map key but got an identifier"),
             Self::ExpectedMember => write!(f, "expected a member"),
             Self::ExpectedNumber { got } => write!(f, "expected number but got `{}`", got),
             Self::ExpectedStruct => write!(f, "expected a struct"),
             Self::ExpectedStructGotEnum => write!(f, "expected a struct but found an enum"),
-            Self::ExpectedStructLikeBody => {
-                write!(f, "expected struct-like body, got tuple-like body")
-            }
-            Self::ExpectedToken { expected } => write!(
-                f,
-                "expected one of the following tokens: `{}`",
-                expected.join(", ")
-            ),
             Self::ExpectedTrait  => write!(f, "expected a trait"),
             Self::ExpectedTuple { got } => write!(f, "expected tuple but got type `{}`", got),
-            Self::ExpectedTupleLikeBody => {
-                write!(f, "expected tuple-like body but got a struct-like body")
-            }
-            Self::ExpectedType => write!(f, "expected a type"),
-            Self::ExpectedTypeAnnotation => write!(f, "expected a type hint"),
             Self::ExpectedTypeGotValue => write!(f, "expected a type but got a value"),
             Self::ExpectedValueGotType => write!(f, "expected a value but got a type"),
             Self::ExpectedVariantUnit => write!(f, "expected unit variant"),
@@ -294,7 +223,6 @@ impl Display for DiagnosticKind {
                 f,
                 "invalid type constructor, expected a name, a map or a variant"
             ),
-            Self::IrrefutablePatternExpected => write!(f, "irrefutable pattern expected"),
             Self::MethodIsPrivate(s) => write!(f, "method `{}` is private", s),
             Self::MethodExistsButWrongConstraints { host, name } => write!(f,"method '{name}' does exist on type `{host}` but its constraints were not satisfied"),
             Self::MismatchedBranchTypes { expected, got } => {
@@ -302,13 +230,6 @@ impl Display for DiagnosticKind {
                     f,
                     "mismatched branch types: expected `{}`, got `{}`",
                     expected, got
-                )
-            }
-            Self::MismatchedTags { open, close } => {
-                write!(
-                    f,
-                    "mismatched tag: got opening `{}` and closing `{}`",
-                    open, close
                 )
             }
             Self::MismatchedTypes {
@@ -322,15 +243,8 @@ impl Display for DiagnosticKind {
                 )
             }
             Self::MissingArguments => write!(f, "expected call arguments"),
-            Self::MissingBody => write!(f, "expected function body"),
-            Self::MissingCloseTag => write!(f, "missing close tag"),
-            Self::MissingConsequent => write!(f, "expected consequent"),
             Self::MissingExpression => write!(f, "expected expression"),
             Self::MissingMembers(m) => write!(f, "missing members {}", list(&m.into_iter().map(|s| format!("`{}`", s)).collect::<Vec<_>>())),
-            Self::MissingName => write!(f, "expected a name"),
-            Self::MissingParams => write!(f, "expected function parameters"),
-            Self::MissingPattern => write!(f, "expected pattern"),
-            Self::MissingType => write!(f, "expected type"),
             Self::MixedConcreteAndGenericTypeArgs => write!(f ,"mixed concrete type args with non-concrete types"),
             Self::MutatingMethodOnImmutable => write!(f, "invalid method call: this method is mutating but the object it was called from is immutable"),
             Self::NegativeTupleIndex => write!(f, "tuple index cannot be negative"),
@@ -350,12 +264,6 @@ impl Display for DiagnosticKind {
             Self::NotIterable { type_name } => {
                 write!(f, "type `{}` cannot be iterated over", type_name)
             }
-            Self::RefutablePatternExpected => {
-                write!(f, "expected refutable pattern")
-            }
-            Self::StaticMutMethod => {
-                write!(f, "methods cannot be both static and mutating")
-            }
             Self::NotObjectSafe { trait_name, method_name } => {
                 write!(f, "trait `{trait_name}` cannot be used as a type because method `{method_name}` is static")
             }
@@ -364,18 +272,8 @@ impl Display for DiagnosticKind {
                 write!(f, "expected {} parameter(s) but got {}", expected, got)
             }
             Self::TraitNotAllowedInExpression => write!(f, "traits are not allowed in expressions"),
-            Self::TypeDoesNotImplementTrait { type_name, trait_name} => {
-                write!(f, "type `{}` is expected to implement trait `{}` but does not", type_name, trait_name)
-            }
-            Self::TypeDoesNotMatchHint => write!(f, "type does not match hint"),
             Self::TypeTakesNoArguments { type_name, got } => {
                 write!(f, "type `{type_name}` takes no arguments, got {got}")
-            }
-            Self::UnexpectedCallback { expected } => {
-                write!(f, "expected type `{}` but got a callback", expected)
-            }
-            Self::UnexpectedToken { token } => {
-                write!(f, "unexpected token: {}", token)
             }
             Self::UnexpectedType => write!(f, "unexpected type"),
             Self::UnexpectedTypeParams => write!(f, "unexpected type parameters"),
@@ -384,7 +282,6 @@ impl Display for DiagnosticKind {
             Self::UnknownMember { member } => {
                 write!(f, "unknown member `{}`", member)
             }
-            Self::UnexpectedExpression => write!(f, "unexpected expression"),
             Self::UnexpectedModuleTree => write!(f, "unexpected module tree"),
             Self::UnknownVariant { variant, enum_name } => {
                 write!(f, "unknown variant `{}` for enum `{}`", variant, enum_name)

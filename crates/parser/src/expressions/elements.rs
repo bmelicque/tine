@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 struct OpeningTag {
     name: String,
@@ -28,14 +25,14 @@ impl Parser<'_> {
         let end = self.maybe_parse_end_tag();
         if end.is_none() {
             let error_loc = self.next_loc();
-            self.error(DiagnosticKind::MissingCloseTag, error_loc);
+            self.error(SyntaxError::ExpectedClosingTag, error_loc);
         }
         match end.as_ref() {
             Some((end_name, end_loc)) if *end_name != tag.name => {
-                let open = tag.name.clone();
-                let close = end_name.clone();
-                let kind = DiagnosticKind::MismatchedTags { open, close };
-                self.error(kind, *end_loc);
+                let opening = tag.name.clone();
+                let closing = end_name.clone();
+                let error = SyntaxError::MismatchedTags { opening, closing };
+                self.error(error, *end_loc);
             }
             _ => {}
         }
@@ -69,7 +66,7 @@ impl Parser<'_> {
                 i.as_str().to_string()
             }
             _ => {
-                self.error(DiagnosticKind::MissingName, loc.increment());
+                self.error(SyntaxError::ExpectedTagName, loc.increment());
                 "".to_string()
             }
         };
@@ -100,8 +97,8 @@ impl Parser<'_> {
         let self_closing = match self_closing {
             Ok(Some(s)) => s,
             _ => {
-                let expected = vec![">".to_string(), "/>".to_string()];
-                self.error(DiagnosticKind::ExpectedToken { expected }, loc.increment());
+                let expected = vec![Token::Gt, Token::TagClose];
+                self.error(SyntaxError::ExpectedToken { expected }, loc.increment());
                 true
             }
         };
@@ -142,12 +139,9 @@ impl Parser<'_> {
         let (name, name_range) = match result {
             Ok(r) => r,
             Err(range) => {
-                let expected = vec![Token::Gt, Token::TagClose]
-                    .into_iter()
-                    .map(|t| t.to_string())
-                    .collect();
+                let expected = vec![Token::Gt, Token::TagClose];
                 let loc = self.localize(range);
-                self.error(DiagnosticKind::ExpectedToken { expected }, loc);
+                self.error(SyntaxError::ExpectedToken { expected }, loc);
                 return None;
             }
         };
@@ -173,11 +167,8 @@ impl Parser<'_> {
         let (token, value_range) = match result {
             Ok(r) => r,
             Err(range) => {
-                let error = DiagnosticKind::ExpectedToken {
-                    expected: vec!["string".to_owned(), "{".to_owned()],
-                };
                 let loc = self.localize(range);
-                self.error(error, loc);
+                self.error(SyntaxError::ExpectedTagAttributeValue, loc);
                 return None;
             }
         };
@@ -194,7 +185,7 @@ impl Parser<'_> {
                 let expression = self.parse_expression_with_block();
                 if expression.is_none() {
                     let loc = self.next_loc();
-                    self.error(DiagnosticKind::MissingExpression, loc);
+                    self.error(SyntaxError::ExpectedExpression, loc);
                 }
                 let res = self.better_expect(
                     |t| match t {
@@ -242,7 +233,7 @@ impl Parser<'_> {
                     let expression = self.parse_expression_with_block();
                     if expression.is_none() {
                         let loc = self.next_loc();
-                        self.error(DiagnosticKind::MissingExpression, loc);
+                        self.error(SyntaxError::ExpectedExpression, loc);
                     }
                     let _ = self.better_expect(
                         |t| match t {
@@ -304,7 +295,7 @@ impl Parser<'_> {
             Ok(r) => r.0,
             Err(range) => {
                 let loc = self.localize(range);
-                self.error(DiagnosticKind::MissingName, loc);
+                self.error(SyntaxError::ExpectedTagName, loc);
                 "".to_owned()
             }
         };
@@ -319,12 +310,11 @@ impl Parser<'_> {
         let end_loc = match res {
             Ok((_, range)) => self.localize(range),
             Err(range) => {
-                let error_kind = DiagnosticKind::ExpectedToken {
-                    expected: vec![">".into()],
-                };
-                let error_loc = self.localize(range).nth_char(0);
-                self.error(error_kind, error_loc);
-                error_loc.decrement()
+                let expected = vec![Token::Gt];
+                let error = SyntaxError::ExpectedToken { expected };
+                let loc = self.localize(range).nth_char(0);
+                self.error(error, loc);
+                loc.decrement()
             }
         };
 

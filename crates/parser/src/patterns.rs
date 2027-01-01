@@ -1,7 +1,7 @@
 use tine_ast::*;
 use tine_common::locations::Locatable;
 
-use crate::{DiagnosticKind, Parser};
+use crate::{diagnostics::SyntaxError, Parser};
 
 impl Parser<'_> {
     pub fn parse_pattern(&mut self) -> Option<Pattern> {
@@ -22,7 +22,7 @@ impl Parser<'_> {
             Expression::Tuple(tuple) => Pattern::Tuple(self.tuple_to_pattern(tuple)),
             Expression::Unary(unary) => self.unary_expr_to_pattern(unary),
             _ => {
-                self.error(DiagnosticKind::InvalidPattern, expr.loc());
+                self.error(SyntaxError::ExpectedPattern, expr.loc());
                 Pattern::Invalid(InvalidPattern { loc: expr.loc() })
             }
         }
@@ -89,7 +89,7 @@ impl Parser<'_> {
         let identifier = match field.key {
             Some(StructExprFieldKey::Name(ident)) => Some(ident.into()),
             Some(StructExprFieldKey::MapKey(key)) => {
-                self.error(DiagnosticKind::InvalidPattern, key.loc());
+                self.error(SyntaxError::ExpectedIdentifier, key.loc());
                 None
             }
             None => None,
@@ -103,15 +103,15 @@ impl Parser<'_> {
 
     fn unary_expr_to_pattern(&mut self, unary: UnaryExpression) -> Pattern {
         if unary.operator != UnaryOperator::Mut {
-            self.error(DiagnosticKind::InvalidPattern, unary.loc());
+            self.error(SyntaxError::ExpectedPattern, unary.loc());
             return Pattern::Invalid(InvalidPattern { loc: unary.loc });
         }
         let Some(path) = unary.operand else {
-            self.error(DiagnosticKind::InvalidPattern, unary.loc());
+            self.error(SyntaxError::ExpectedPattern, unary.loc());
             return Pattern::Invalid(InvalidPattern { loc: unary.loc });
         };
         let Expression::Path(path) = *path else {
-            self.error(DiagnosticKind::InvalidPattern, path.loc());
+            self.error(SyntaxError::ExpectedPattern, path.loc());
             return Pattern::Invalid(InvalidPattern { loc: unary.loc });
         };
 

@@ -1,7 +1,7 @@
 use tine_ast::*;
-use tine_common::{diagnostics::DiagnosticKind, locations::Location};
+use tine_common::locations::Location;
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub(crate) fn parse_path_expression(&mut self) -> PathExpression {
@@ -12,7 +12,7 @@ impl Parser<'_> {
         };
         loop {
             let Some((segment, dot_loc)) = self.parse_path_expr_segment() else {
-                self.error(DiagnosticKind::MissingExpression, next.increment());
+                self.error(SyntaxError::ExpectedExpression, next.increment());
                 break segments.into();
             };
             segments.push(segment);

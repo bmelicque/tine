@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_condition(&mut self) -> ast::Expression {
@@ -40,7 +37,8 @@ impl Parser<'_> {
     fn parse_if_expression(&mut self, kw: Location) -> ast::IfExpression {
         let condition = self.parse_expression_without_block();
         if condition.is_none() {
-            self.report_missing(DiagnosticKind::MissingExpression);
+            let loc = self.next_loc();
+            self.error(SyntaxError::ExpectedExpression, loc);
         }
         let consequent = self.parse_if_body();
         let alternate = match self.tokens.peek() {
@@ -70,7 +68,7 @@ impl Parser<'_> {
             Some(self.parse_block())
         } else {
             let error_loc = self.next_loc();
-            self.error(DiagnosticKind::MissingConsequent, error_loc);
+            self.error(SyntaxError::ExpectedBlock, error_loc);
             None
         }
     }
@@ -96,10 +94,7 @@ impl Parser<'_> {
 
 #[cfg(test)]
 mod tests {
-    use tine_common::{
-        diagnostics::{Diagnostic, DiagnosticLevel},
-        locations::Span,
-    };
+    use tine_common::locations::Span;
 
     use crate::test_utils::{test_expression, ExpressionTest};
 
@@ -167,11 +162,10 @@ mod tests {
                 consequent: None,
                 alternate: None,
             }),
-            diagnostics: vec![Diagnostic {
-                loc: Location::new(0, Span::new(7, 7)),
-                kind: DiagnosticKind::MissingConsequent,
-                level: DiagnosticLevel::Error,
-            }],
+            diagnostics: vec![(
+                SyntaxError::ExpectedBlock.into(),
+                Location::new(0, Span::new(7, 7)),
+            )],
         })
     }
 }

@@ -28,12 +28,12 @@ impl Parser<'_> {
 
 #[cfg(test)]
 mod tests {
-    use tine_common::{
-        diagnostics::{Diagnostic, DiagnosticKind, DiagnosticLevel},
-        locations::{Location, Span},
-    };
+    use tine_common::locations::{Location, Span};
 
-    use crate::test_utils::{test_expression, ExpressionTest};
+    use crate::{
+        diagnostics::{ParserError, SyntaxError},
+        test_utils::{test_expression, ExpressionTest},
+    };
 
     use super::*;
 
@@ -111,16 +111,12 @@ mod tests {
                     value: 0,
                 })],
             }),
-            diagnostics: vec![Diagnostic {
-                level: DiagnosticLevel::Error,
-                loc: Location::new(0, Span::new(3, 4)),
-                kind: DiagnosticKind::ExpectedToken {
-                    expected: vec![Token::Newline, Token::Comma, Token::RParen]
-                        .into_iter()
-                        .map(|d| d.to_string())
-                        .collect(),
-                },
-            }],
+            diagnostics: vec![(
+                ParserError::from(SyntaxError::ExpectedToken {
+                    expected: vec![Token::Newline, Token::Comma, Token::RParen],
+                }),
+                Location::new(0, Span::new(3, 4)),
+            )],
         });
     }
 }

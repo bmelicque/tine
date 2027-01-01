@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_loop_expression(&mut self) -> ast::Loop {
@@ -20,7 +17,7 @@ impl Parser<'_> {
                 let pattern = expression.map(|e| self.expr_to_pattern(e));
                 if pattern.is_none() {
                     let error_loc = self.next_loc();
-                    self.error(DiagnosticKind::MissingPattern, error_loc);
+                    self.error(SyntaxError::ExpectedPattern, error_loc);
                 }
                 self.tokens.next(); // consume the 'in' token
                 let iterable = self.parse_expression_without_block();
@@ -57,7 +54,7 @@ impl Parser<'_> {
             Some((Ok(Token::LBrace), _)) => Some(self.parse_block()),
             _ => {
                 let error_loc = self.next_loc();
-                self.error(DiagnosticKind::MissingConsequent, error_loc);
+                self.error(SyntaxError::ExpectedBlock, error_loc);
                 None
             }
         }

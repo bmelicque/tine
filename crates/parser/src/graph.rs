@@ -4,12 +4,12 @@ use tine_ast::{
     use_tree::{use_decl_to_paths, ModuleIdentifier},
 };
 use tine_common::{
-    diagnostics::{Diagnostic, DiagnosticKind, DiagnosticLevel},
+    diagnostics::{Diagnostic, DiagnosticLevel},
     module_path::ModulePath,
     sources::Source,
 };
 
-use crate::Parser;
+use crate::{diagnostics::ResolveError, Parser};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GraphEdge {
@@ -172,13 +172,13 @@ impl ProjectParser {
         }
         let Ok(dependency) = self.parse_module(&dep.path) else {
             let diags = self.diagnostics.entry(parent_id).or_default();
-            let kind = DiagnosticKind::CannotFindModule {
-                name: dep.path.to_string(),
+            let kind = ResolveError::CannotFindModule {
+                module_name: dep.path.to_string(),
             };
             diags.push(Diagnostic {
                 level: DiagnosticLevel::Error,
                 loc: dep.loc,
-                kind,
+                message: kind.message(),
             });
             return;
         };

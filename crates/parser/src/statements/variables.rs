@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_variable_declaration(
@@ -18,7 +15,7 @@ impl Parser<'_> {
         let pattern = self.with_mutable_binding(|self_| self_.parse_pattern());
         if pattern.is_none() {
             let loc = kw_loc.increment();
-            self.error(DiagnosticKind::MissingPattern, loc);
+            self.error(SyntaxError::ExpectedPattern, loc);
         }
 
         let type_annotation = self.maybe_parse_annotation();
@@ -26,10 +23,8 @@ impl Parser<'_> {
         let op_range = self.expect(Token::Eq);
         let value = self.parse_expression_with_block();
         if value.is_none() {
-            self.error(
-                DiagnosticKind::MissingExpression,
-                self.localize(op_range.clone()).nth_char(0),
-            );
+            let loc = self.localize(op_range.clone()).nth_char(0);
+            self.error(SyntaxError::ExpectedExpression, loc);
         }
         let start_loc = pub_loc.unwrap_or(kw_loc);
         let loc = match &value {
@@ -53,7 +48,7 @@ impl Parser<'_> {
         let ty = self.parse_type();
         if ty.is_none() {
             let loc = self.localize(r);
-            self.error(DiagnosticKind::MissingType, loc);
+            self.error(SyntaxError::ExpectedType, loc);
         }
         ty
     }
@@ -62,12 +57,12 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use tine_ast as ast;
-    use tine_common::{
-        diagnostics::{Diagnostic, DiagnosticKind},
-        locations::{Location, Span},
-    };
+    use tine_common::locations::{Location, Span};
 
-    use crate::Parser;
+    use crate::{
+        diagnostics::{ParserError, SyntaxError},
+        Parser,
+    };
 
     /// Parses `src` as a single variable declaration and returns the resulting
     /// node. Panics with the source and collected diagnostics if parsing reported
@@ -86,7 +81,9 @@ mod tests {
 
     /// Same as `parse_decl`, but for cases that are expected to produce a
     /// diagnostic
-    fn parse_decl_expect_errors(src: &str) -> (ast::VariableDeclaration, Vec<Diagnostic>) {
+    fn parse_decl_expect_errors(
+        src: &str,
+    ) -> (ast::VariableDeclaration, Vec<(ParserError, Location)>) {
         let mut parser = Parser::new(1, src);
         let decl = parser.parse_variable_declaration(None, None);
         let diagnostics = parser.diagnostics;
@@ -192,8 +189,8 @@ mod tests {
         assert!(
             diagnostics
                 .iter()
-                .any(|d| d.kind == DiagnosticKind::MissingPattern),
-            "expected a MissingPattern diagnostic, got: {diagnostics:?}"
+                .any(|d| d.0.clone().message() == SyntaxError::ExpectedPattern.message()),
+            "expected a ExpectedPattern diagnostic, got: {diagnostics:?}"
         );
     }
 
@@ -208,8 +205,8 @@ mod tests {
         assert!(
             diagnostics
                 .iter()
-                .any(|d| d.kind == DiagnosticKind::MissingExpression),
-            "expected a MissingExpression diagnostic, got: {diagnostics:?}"
+                .any(|d| d.0.clone().message() == SyntaxError::ExpectedExpression.message()),
+            "expected a ExpectedExpression diagnostic, got: {diagnostics:?}"
         );
     }
 
@@ -219,9 +216,9 @@ mod tests {
 
         assert!(diagnostics
             .iter()
-            .any(|d| d.kind == DiagnosticKind::MissingPattern));
+            .any(|d| d.0.clone().message() == SyntaxError::ExpectedPattern.message()));
         assert!(diagnostics
             .iter()
-            .any(|d| d.kind == DiagnosticKind::MissingExpression));
+            .any(|d| d.0.clone().message() == SyntaxError::ExpectedExpression.message()));
     }
 }

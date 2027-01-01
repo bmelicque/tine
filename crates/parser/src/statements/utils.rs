@@ -1,10 +1,7 @@
 use tine_ast::{self as ast, Identifier, ParamBinder};
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{maybe_vec_loc, Locatable, Location},
-};
+use tine_common::locations::{maybe_vec_loc, Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 pub(super) struct TypeName {
     pub name: ast::Identifier,
@@ -34,11 +31,11 @@ impl Parser<'_> {
             Ok(Some(name)) => Some(name),
             Ok(None) => {
                 let loc = self.next_loc();
-                self.error(DiagnosticKind::MissingName, loc);
+                self.error(SyntaxError::ExpectedIdentifier, loc);
                 None
             }
             Err(loc) => {
-                self.error(DiagnosticKind::MissingName, loc);
+                self.error(SyntaxError::ExpectedIdentifier, loc);
                 None
             }
         }
@@ -56,12 +53,12 @@ impl Parser<'_> {
             Some((Ok(Token::Ident(_)), _)) => self.parse_identifier(),
             Some((Ok(token), _)) if then.contains(token) => {
                 let error_loc = self.next_loc();
-                self.error(DiagnosticKind::MissingName, error_loc);
+                self.error(SyntaxError::ExpectedIdentifier, error_loc);
                 return Ok(None);
             }
             _ => {
                 let error_loc = self.next_loc();
-                self.error(DiagnosticKind::MissingName, error_loc);
+                self.error(SyntaxError::ExpectedIdentifier, error_loc);
                 return Err(());
             }
         };

@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_function_expression(&mut self) -> FunctionExpression {
@@ -69,11 +66,8 @@ impl Parser<'_> {
 
     pub fn parse_function_params(&mut self) -> Option<FunctionParams> {
         let Some((Ok(Token::LParen), _)) = self.tokens.peek() else {
-            let diag = DiagnosticKind::ExpectedToken {
-                expected: vec!["(".to_string()],
-            };
             let loc = self.next_loc();
-            self.error(diag, loc);
+            self.error(SyntaxError::ExpectedFunctionParams, loc);
             return None;
         };
         let start_range = self.eat(&[Token::LParen]);
@@ -118,7 +112,7 @@ impl Parser<'_> {
         let ty = self.parse_type();
         if ty.is_none() {
             let err_loc = self.next_loc();
-            self.error(DiagnosticKind::ExpectedType, err_loc);
+            self.error(SyntaxError::ExpectedType, err_loc);
         }
         ty
     }
@@ -133,7 +127,11 @@ impl Parser<'_> {
 
         if body.is_none() {
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingBody, loc);
+            let error = match expect_block {
+                true => SyntaxError::ExpectedBlock,
+                false => SyntaxError::ExpectedExpression,
+            };
+            self.error(error, loc);
         }
         body
     }

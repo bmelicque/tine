@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{maybe_vec_loc, vec_loc, Locatable, Location},
-};
+use tine_common::locations::{maybe_vec_loc, vec_loc, Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_trait_definition(
@@ -140,11 +137,11 @@ impl Parser<'_> {
             Ok(Some(t)) => Some(t),
             Ok(None) => {
                 let loc = self.next_loc();
-                self.error(DiagnosticKind::MissingParams, loc);
+                self.error(SyntaxError::ExpectedFunctionParams, loc);
                 None
             }
             Err(loc) => {
-                self.error(DiagnosticKind::MissingParams, loc);
+                self.error(SyntaxError::ExpectedFunctionParams, loc);
                 None
             }
         }
@@ -165,11 +162,14 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use tine_ast as ast;
-    use tine_common::diagnostics::DiagnosticKind;
+    use tine_common::locations::Location;
 
-    use crate::Parser;
+    use crate::{
+        diagnostics::{ParserError, SyntaxError},
+        Parser,
+    };
 
-    fn parse_trait_definition(src: &str) -> (ast::TraitDefinition, Vec<crate::Diagnostic>) {
+    fn parse_trait_definition(src: &str) -> (ast::TraitDefinition, Vec<(ParserError, Location)>) {
         let mut parser = Parser::new(0, src);
 
         let result = parser.parse_trait_definition(None, None);
@@ -330,7 +330,10 @@ mod tests {
         let (trait_def, diags) = parse_trait_definition("trait Foo { bar }");
 
         assert_eq!(diags.len(), 1);
-        assert!(matches!(diags[0].kind, DiagnosticKind::MissingParams));
+        assert_eq!(
+            diags[0].0.clone().message(),
+            SyntaxError::ExpectedFunctionParams.message()
+        );
 
         let methods = trait_def.methods.expect("expected methods");
         assert_eq!(methods.len(), 1);

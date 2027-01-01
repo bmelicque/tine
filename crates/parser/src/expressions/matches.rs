@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_match_expression(&mut self) -> ast::MatchExpression {
@@ -14,12 +11,14 @@ impl Parser<'_> {
         let scrutinee = self.parse_expression_without_block();
         if scrutinee.is_none() {
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingExpression, loc);
+            self.error(SyntaxError::ExpectedExpression, loc);
         }
 
         if self.eat_if(&[Token::LBrace]).is_none() {
+            let expected = vec![Token::LBrace];
+            let error = SyntaxError::ExpectedToken { expected };
             let error_loc = self.next_loc();
-            self.error(DiagnosticKind::MissingBody, error_loc);
+            self.error(error, error_loc);
             let loc = match &scrutinee {
                 Some(expr) => Location::merge(start_loc, expr.loc()),
                 None => start_loc,
@@ -52,12 +51,11 @@ impl Parser<'_> {
         let pattern = self.parse_pattern();
         if pattern.is_none() {
             let error_loc = self.next_loc();
-            self.error(DiagnosticKind::MissingPattern, error_loc);
+            self.error(SyntaxError::ExpectedPattern, error_loc);
         }
         let Some((Ok(Token::FatArrow), r)) = self.tokens.peek() else {
-            let error = DiagnosticKind::ExpectedToken {
-                expected: vec![Token::FatArrow.to_string()],
-            };
+            let expected = vec![Token::FatArrow];
+            let error = SyntaxError::ExpectedToken { expected };
             let error_loc = self.next_loc();
             self.error(error, error_loc);
             let loc = match &pattern {

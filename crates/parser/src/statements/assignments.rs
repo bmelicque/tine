@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_assignment(&mut self) -> Option<Statement> {
@@ -20,12 +17,12 @@ impl Parser<'_> {
 
         let assignee = expr.map(|e| self.expr_to_assignee(e));
         if assignee.is_none() {
-            self.error(DiagnosticKind::MissingPattern, op_loc);
+            self.error(SyntaxError::ExpectedPattern, op_loc);
         }
 
         let value = self.parse_expression_with_block();
         if value.is_none() {
-            self.error(DiagnosticKind::MissingExpression, op_loc.increment());
+            self.error(SyntaxError::ExpectedExpression, op_loc.increment());
         }
 
         let loc = assignment_loc(&assignee, op_loc, &value);
@@ -148,7 +145,10 @@ mod tests {
         assert!(stmt.value.is_none(), "expected no value");
 
         assert_eq!(diags.len(), 1);
-        assert!(matches!(diags[0].kind, DiagnosticKind::MissingExpression))
+        assert_eq!(
+            diags[0].0.clone().message(),
+            SyntaxError::ExpectedExpression.message()
+        )
     }
 
     #[test]

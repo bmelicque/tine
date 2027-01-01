@@ -1,7 +1,7 @@
 use tine_ast::*;
-use tine_common::{diagnostics::DiagnosticKind, locations::Location};
+use tine_common::locations::Location;
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_item(&mut self) -> Option<Item> {
@@ -23,7 +23,7 @@ impl Parser<'_> {
         let tree = self.parse_use_tree();
         if tree.is_none() {
             let error_loc = self.next_loc().nth_char(0);
-            self.error(DiagnosticKind::MissingName, error_loc);
+            self.error(SyntaxError::ExpectedIdentifier, error_loc);
         }
 
         Some(Item::UseDeclaration(UseDeclaration {
@@ -53,7 +53,7 @@ impl Parser<'_> {
                 Some((Ok(Token::LBrace), _)) => break,
                 _ => {
                     let error_loc = self.next_loc();
-                    self.error(DiagnosticKind::MissingName, error_loc);
+                    self.error(SyntaxError::ExpectedIdentifier, error_loc);
                 }
             }
         }

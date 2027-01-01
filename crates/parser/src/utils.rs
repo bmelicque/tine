@@ -1,7 +1,6 @@
-use std::ops::Range;
 use tine_ast as ast;
 
-use crate::{tokens::Token, DiagnosticKind, Location, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Location, Parser};
 
 impl Parser<'_> {
     pub(super) fn skip_next_if(&mut self, is: &Token) {
@@ -41,8 +40,8 @@ impl Parser<'_> {
                 t if terminator.contains(&t) => break,
                 t if t == separator => {
                     let loc = self.localize(range.clone());
-                    let error = DiagnosticKind::UnexpectedToken {
-                        token: separator.to_string(),
+                    let error = SyntaxError::UnexpectedToken {
+                        found: separator.clone(),
                     };
                     self.error(error, loc);
                     self.tokens.next();
@@ -82,12 +81,6 @@ impl Parser<'_> {
         let params = self.parse_list(|p| p.parse_param_binder(), Token::Comma, &[Token::Gt]);
         self.expect(Token::Gt);
         params
-    }
-
-    pub(super) fn report_missing(&mut self, diagnostic: DiagnosticKind) -> Range<usize> {
-        let range = self.next_range();
-        self.error(diagnostic, self.localize(range.clone()));
-        range
     }
 }
 

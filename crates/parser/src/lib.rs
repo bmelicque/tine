@@ -1,3 +1,4 @@
+mod diagnostics;
 mod expressions;
 mod graph;
 mod items;
@@ -14,11 +15,15 @@ pub use graph::{parse_project, Loader, ProjectParser};
 use std::{iter::Peekable, ops::Range};
 use tine_ast as ast;
 use tine_common::{
-    diagnostics::{Diagnostic, DiagnosticKind, DiagnosticLevel},
+    diagnostics::{Diagnostic, DiagnosticLevel},
     locations::{Location, Span},
 };
 
-use crate::{graph::ModuleId, tokens::Token};
+use crate::{
+    diagnostics::{ParserError, SyntaxError},
+    graph::ModuleId,
+    tokens::Token,
+};
 use logos::{Logos, SpannedIter};
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -42,7 +47,7 @@ impl ExpressionCtx {
 pub struct Parser<'src> {
     module: ModuleId,
     src: &'src str,
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<(ParserError, Location)>,
     tokens: Peekable<SpannedIter<'src, Token>>,
     /// `true` if the current context is a binding which could produce mutable
     /// values.
@@ -93,7 +98,15 @@ impl<'src> Parser<'src> {
 
         ParseResult {
             node: ast::Program { loc, items },
-            diagnostics: self.diagnostics.drain(..).collect(),
+            diagnostics: self
+                .diagnostics
+                .drain(..)
+                .map(|(error, loc)| Diagnostic {
+                    level: DiagnosticLevel::Error,
+                    loc,
+                    message: error.message(),
+                })
+                .collect(),
         }
     }
 
@@ -261,8 +274,8 @@ impl<'src> Parser<'src> {
                 }
             }
         }
-        let error = DiagnosticKind::ExpectedToken {
-            expected: tokens.iter().map(|t| t.to_string()).collect(),
+        let error = SyntaxError::ExpectedToken {
+            expected: tokens.to_vec(),
         };
         let error_loc = self.localize(range.clone()).nth_char(0);
         self.error(error, error_loc);
@@ -322,12 +335,11 @@ impl<'src> Parser<'src> {
         range
     }
 
-    pub fn error(&mut self, kind: DiagnosticKind, loc: Location) {
-        self.diagnostics.push(Diagnostic {
-            level: DiagnosticLevel::Error,
-            loc,
-            kind,
-        });
+    pub fn error<E>(&mut self, error: E, loc: Location)
+    where
+        E: Into<ParserError>,
+    {
+        self.diagnostics.push((error.into(), loc));
     }
 
     fn with_mutable_binding<F, T>(&mut self, cb: F) -> T

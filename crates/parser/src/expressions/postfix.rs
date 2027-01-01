@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, ExpressionCtx, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, ExpressionCtx, Parser};
 
 impl Parser<'_> {
     pub fn parse_postfix(&mut self, ctx: ExpressionCtx) -> Option<Expression> {
@@ -59,7 +56,7 @@ impl Parser<'_> {
                 let left_range = range.start..range.start + left.len();
                 let inner_prop = if left == "" {
                     let loc = self.localize(range.clone()).decrement().increment();
-                    self.error(DiagnosticKind::InvalidMember, loc);
+                    self.error(SyntaxError::ExpectedFieldNameOrNumber, loc);
                     None
                 } else {
                     Some(MemberProp::Index(IntLiteral {
@@ -76,7 +73,7 @@ impl Parser<'_> {
                 let right_range = range.start + left.len() + 1..range.end;
                 let outer_prop = if right == "" {
                     let loc = self.localize(range.clone()).increment();
-                    self.error(DiagnosticKind::InvalidMember, loc);
+                    self.error(SyntaxError::ExpectedFieldNameOrNumber, loc);
                     None
                 } else {
                     Some(MemberProp::Index(IntLiteral {
@@ -95,7 +92,7 @@ impl Parser<'_> {
                 .into(),
             _ => {
                 if object.is_some() {
-                    self.error(DiagnosticKind::InvalidMember, loc.increment());
+                    self.error(SyntaxError::ExpectedFieldNameOrNumber, loc.increment());
                 }
                 Expression::Member(MemberExpression {
                     loc,
@@ -118,7 +115,7 @@ impl Parser<'_> {
         let (_, right) = float.src.split_once(".").unwrap();
         let prop = if right == "" {
             let loc = self.localize(index_range);
-            self.error(DiagnosticKind::InvalidMember, loc);
+            self.error(SyntaxError::ExpectedFieldNameOrNumber, loc);
             None
         } else {
             Some(MemberProp::Index(IntLiteral {
@@ -163,7 +160,7 @@ impl Parser<'_> {
         let close_range = self.expect(Token::Gt);
         let Some((Ok(Token::LParen), _)) = self.tokens.peek() else {
             let error_loc = self.next_loc();
-            self.error(DiagnosticKind::MissingParams, error_loc);
+            self.error(SyntaxError::ExpectedArgumentList, error_loc);
             let close_loc = self.localize(close_range);
             return CallExpression {
                 loc: Location::merge(start_loc, close_loc),

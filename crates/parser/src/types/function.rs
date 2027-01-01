@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_function_type(&mut self) -> ast::FunctionType {
@@ -14,7 +11,7 @@ impl Parser<'_> {
             Some((Ok(Token::LParen), _)) => self.parse_tuple_type(),
             _ => {
                 let error_loc = self.next_loc();
-                self.error(DiagnosticKind::MissingParams, error_loc);
+                self.error(SyntaxError::ExpectedFunctionParams, error_loc);
                 return ast::FunctionType {
                     loc: start_loc,
                     params: vec![],

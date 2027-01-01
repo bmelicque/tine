@@ -1,10 +1,7 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub(crate) fn parse_struct_expression(
@@ -39,9 +36,8 @@ impl Parser<'_> {
 
         let value = self.parse_expression_with_block();
         if value.is_none() {
-            let error = DiagnosticKind::MissingExpression;
             let error_loc = self.next_loc();
-            self.error(error, error_loc);
+            self.error(SyntaxError::ExpectedExpression, error_loc);
         }
 
         let loc = match (&key, &value) {
@@ -65,7 +61,7 @@ impl Parser<'_> {
                 let expr = self.parse_expression_with_block();
                 if expr.is_none() {
                     let loc = self.next_loc();
-                    self.error(DiagnosticKind::MissingExpression, loc);
+                    self.error(SyntaxError::ExpectedExpression, loc);
                 }
                 self.expect(Token::RBracket);
                 expr.map(Into::into)

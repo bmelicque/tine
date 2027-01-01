@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, ExpressionCtx, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, ExpressionCtx, Parser};
 
 const UNARY_OPERATORS: [Token; 3] = [Token::Bang, Token::Minus, Token::Star];
 const EXTENDED_UNARY_OPERATORS: [Token; 4] = [Token::Bang, Token::Minus, Token::Mut, Token::Star];
@@ -21,10 +18,8 @@ impl Parser<'_> {
                 self.tokens.next(); // consume the operator
                 let expr = self.parse_unary_expression(ctx);
                 if expr.is_none() {
-                    self.error(
-                        DiagnosticKind::MissingExpression,
-                        self.localize(op_range.clone()).increment(),
-                    );
+                    let loc = self.localize(op_range.clone()).increment();
+                    self.error(SyntaxError::ExpectedExpression, loc);
                 }
                 let loc = match &expr {
                     Some(expr) => Location::merge(self.localize(op_range), expr.loc()),
@@ -43,10 +38,7 @@ impl Parser<'_> {
 
 #[cfg(test)]
 mod tests {
-    use tine_common::{
-        diagnostics::{Diagnostic, DiagnosticLevel},
-        locations::Span,
-    };
+    use tine_common::locations::Span;
 
     use crate::test_utils::{parse_expression, test_expression, ExpressionTest};
 
@@ -84,11 +76,10 @@ mod tests {
                 operator: ast::UnaryOperator::Bang,
                 operand: None,
             }),
-            diagnostics: vec![Diagnostic {
-                kind: DiagnosticKind::MissingExpression,
-                loc: Location::new(0, Span::new(1, 2)),
-                level: DiagnosticLevel::Error,
-            }],
+            diagnostics: vec![(
+                SyntaxError::ExpectedExpression.into(),
+                Location::new(0, Span::new(1, 2)),
+            )],
         });
     }
 }

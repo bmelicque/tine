@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_type_alias(
@@ -40,9 +37,8 @@ impl Parser<'_> {
                 self.tokens.next();
             }
             _ => {
-                let error = DiagnosticKind::ExpectedToken {
-                    expected: vec![Token::Eq.to_string()],
-                };
+                let expected = vec![Token::Eq];
+                let error = SyntaxError::ExpectedToken { expected };
                 let error_loc = self.next_loc();
                 self.error(error, error_loc);
                 return ast::TypeAlias {

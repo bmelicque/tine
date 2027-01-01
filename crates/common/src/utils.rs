@@ -14,7 +14,7 @@ pub fn pretty_print_error(src: &Source, diag: &Diagnostic) {
 
     println!(
         "\nerror: {}\n --> line {}, column {}\n",
-        diag.kind,
+        diag.message,
         start_line + 1,
         start_col + 1
     );

@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, ExpressionCtx, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, ExpressionCtx, Parser};
 
 impl Parser<'_> {
     const LTR_BINARY_OPERATORS: [Token; 13] = [
@@ -40,10 +37,8 @@ impl Parser<'_> {
             let operator = token.to_string().into();
             let right = self.parse_binary_expression(min_precedence + 1, ctx);
             if right.is_none() {
-                self.error(
-                    DiagnosticKind::MissingExpression,
-                    self.localize(op_range.clone()).increment(),
-                );
+                let loc = self.localize(op_range.clone()).increment();
+                self.error(SyntaxError::ExpectedExpression, loc);
             }
             let loc = match (&expression, &right) {
                 (Some(lhs), Some(rhs)) => Location::merge(lhs.loc(), rhs.loc()),
@@ -69,10 +64,8 @@ impl Parser<'_> {
         let op_range = self.eat(&[Token::StarStar]);
         let rhs = self.parse_exponentiation(ctx);
         if rhs.is_none() {
-            self.error(
-                DiagnosticKind::MissingExpression,
-                self.localize(op_range.clone()).increment(),
-            );
+            let loc = self.localize(op_range.clone()).increment();
+            self.error(SyntaxError::ExpectedExpression, loc);
         }
         let loc = match (&lhs, &rhs) {
             (Some(lhs), Some(rhs)) => Location::merge(lhs.loc(), rhs.loc()),

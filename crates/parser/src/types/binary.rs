@@ -1,10 +1,7 @@
 use tine_ast as ast;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     const TYPE_BINARY_OPERATORS: [Token; 2] = [Token::Bang, Token::Hash];
@@ -25,10 +22,8 @@ impl Parser<'_> {
             self.tokens.next(); // consume the operator
             let right = self.parse_binary_type(min_precedence + 1);
             if right.is_none() {
-                self.error(
-                    DiagnosticKind::MissingType,
-                    self.localize(op_range.clone()).increment(),
-                );
+                let loc = self.localize(op_range.clone()).increment();
+                self.error(SyntaxError::ExpectedType, loc);
             }
 
             let loc = match (&ty, &right) {

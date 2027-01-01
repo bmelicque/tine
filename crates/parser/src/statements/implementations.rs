@@ -1,12 +1,9 @@
 use std::ops::Range;
 
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_implementations(&mut self) -> Implementation {
@@ -36,7 +33,7 @@ impl Parser<'_> {
             Some((Ok(Token::Ident(_)), _)) => Some(self.parse_named_type()),
             _ => {
                 let loc = self.next_loc();
-                self.error(DiagnosticKind::MissingName, loc);
+                self.error(SyntaxError::ExpectedType, loc);
                 None
             }
         }
@@ -55,7 +52,8 @@ impl Parser<'_> {
     fn parse_implementation_body(&mut self) -> Option<ImplementationBody> {
         let Some((Ok(Token::LBrace), _)) = self.tokens.peek() else {
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingBody, loc);
+            let expected = vec![Token::LBrace];
+            self.error(SyntaxError::ExpectedToken { expected }, loc);
             return None;
         };
         let start_range = self.eat(&[Token::LBrace]);
@@ -86,8 +84,8 @@ impl Parser<'_> {
         let mut_range = self.eat_if(&[Token::Mut]);
         if !self.maybe_is(|t| *t == Token::Fn) {
             let error_loc = self.next_loc();
-            let expected = vec!["fn".into()];
-            let error = DiagnosticKind::ExpectedToken { expected };
+            let expected = vec![Token::Fn];
+            let error = SyntaxError::ExpectedToken { expected };
             self.error(error, error_loc);
             self.sync2(|t| matches!(t, Token::Newline | Token::RBrace));
             return None;
@@ -96,19 +94,17 @@ impl Parser<'_> {
         let static_ = static_range.is_some();
         let mut_ = mut_range.is_some();
         if static_ && mut_ {
-            let start = self.localize(static_range.clone().unwrap());
-            let end = self.localize(mut_range.clone().unwrap());
-            let loc = Location::merge(start, end);
-            self.error(DiagnosticKind::StaticMutMethod, loc);
+            let loc = self.localize(mut_range.clone().unwrap());
+            self.error(SyntaxError::UnexpectedToken { found: Token::Mut }, loc);
         }
         let f = self.parse_function_expression();
         if f.name.is_none() {
-            self.error(DiagnosticKind::MissingName, f.loc);
+            self.error(SyntaxError::ExpectedIdentifier, f.loc);
         }
 
         if matches!(&f.body, Some(b) if b.as_block().is_none()) {
             let loc = f.body.as_ref().unwrap().loc();
-            self.error(DiagnosticKind::ExpectedBlock, loc);
+            self.error(SyntaxError::ExpectedBlock, loc);
         };
         let loc = [public_range, static_range, mut_range]
             .into_iter()

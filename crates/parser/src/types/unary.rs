@@ -1,26 +1,15 @@
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_unary_type(&mut self) -> Option<Type> {
         let mut ty = self.parse_atomic_type();
-
         while let Some((Ok(token), _)) = self.tokens.peek() {
-            match token {
-                Token::LBracket => {
-                    ty = Some(self.parse_array_type(ty).into());
-                }
-                Token::QMark => {
-                    ty = Some(Type::Option(OptionType {
-                        loc: self.unary_type_loc(&ty),
-                        base: ty.map(Box::new),
-                    }))
-                }
+            ty = match token {
+                Token::LBracket => Some(self.parse_array_type(ty).into()),
+                Token::QMark => Some(self.parse_option_type(ty).into()),
                 _ => break,
             }
         }
@@ -30,11 +19,12 @@ impl Parser<'_> {
     fn parse_array_type(&mut self, element: Option<Type>) -> ArrayType {
         if element.is_none() {
             let loc = self.next_loc();
-            self.error(DiagnosticKind::MissingType, loc);
+            self.error(SyntaxError::ExpectedType, loc);
         }
         let a = self.parse_array();
         if !a.elements.is_empty() {
-            self.error(DiagnosticKind::UnexpectedExpression, a.loc);
+            let expected = vec![Token::RBracket];
+            self.error(SyntaxError::ExpectedToken { expected }, a.loc);
         }
         let loc = element
             .as_ref()
@@ -42,6 +32,13 @@ impl Parser<'_> {
         ArrayType {
             loc,
             element: element.map(Box::new),
+        }
+    }
+
+    fn parse_option_type(&mut self, element: Option<Type>) -> OptionType {
+        OptionType {
+            loc: self.unary_type_loc(&element),
+            base: element.map(Box::new),
         }
     }
 

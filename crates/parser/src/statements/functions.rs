@@ -1,7 +1,7 @@
 use tine_ast as ast;
-use tine_common::{diagnostics::DiagnosticKind, locations::Location};
+use tine_common::locations::Location;
 
-use crate::Parser;
+use crate::{diagnostics::SyntaxError, Parser};
 
 impl Parser<'_> {
     pub fn parse_function_definition(
@@ -26,7 +26,7 @@ impl Parser<'_> {
     pub fn validate_function_definition(&mut self, def: &ast::FunctionDefinition) {
         if def.definition.name.is_none() {
             let loc = def.definition.loc.nth_char(2);
-            self.error(DiagnosticKind::MissingName, loc);
+            self.error(SyntaxError::ExpectedIdentifier, loc);
         }
 
         def.definition
@@ -35,7 +35,7 @@ impl Parser<'_> {
             .flat_map(|p| &p.params)
             .filter(|p| p.type_annotation.is_none())
             .for_each(|p| {
-                self.error(DiagnosticKind::ExpectedTypeAnnotation, p.loc.increment());
+                self.error(SyntaxError::ExpectedTypeAnnotation, p.loc.increment());
             });
     }
 }

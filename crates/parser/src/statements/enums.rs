@@ -1,12 +1,9 @@
 use std::ops::Range;
 
 use tine_ast::*;
-use tine_common::{
-    diagnostics::DiagnosticKind,
-    locations::{Locatable, Location},
-};
+use tine_common::locations::{Locatable, Location};
 
-use crate::{statements::utils::TypeName, tokens::Token, Parser};
+use crate::{diagnostics::SyntaxError, statements::utils::TypeName, tokens::Token, Parser};
 
 impl Parser<'_> {
     pub fn parse_enum(
@@ -41,7 +38,7 @@ impl Parser<'_> {
             .flatten()
         else {
             let error_loc = self.next_loc().nth_char(0);
-            self.error(DiagnosticKind::MissingBody, error_loc);
+            self.error(SyntaxError::ExpectedBlock, error_loc);
             return EnumDefinition {
                 loc,
                 docs,
@@ -102,7 +99,7 @@ impl Parser<'_> {
             ..
         }) = type_name
         {
-            self.error(DiagnosticKind::UnexpectedTypeParams, loc);
+            self.error(SyntaxError::UnexpectedTypeParams, loc);
         }
         let body = self.parse_variant_body();
         let public_loc = public_range.map(|r| self.localize(r));
@@ -148,9 +145,7 @@ impl Parser<'_> {
 
 #[cfg(test)]
 mod tests {
-    use tine_common::diagnostics::DiagnosticKind;
-
-    use crate::test_utils::parse_statement;
+    use crate::{diagnostics::SyntaxError, test_utils::parse_statement};
 
     #[test]
     fn parse_enum_definition() {
@@ -162,6 +157,9 @@ mod tests {
     fn parse_enum_definition_only_kw() {
         let (_, errors) = parse_statement("enum").expect_err("expected errors");
         assert_eq!(errors.len(), 1, "expected 1 error but got: {errors:?}");
-        assert!(matches!(errors[0].kind, DiagnosticKind::MissingName));
+        assert_eq!(
+            errors[0].0.clone().message(),
+            SyntaxError::ExpectedIdentifier.message()
+        );
     }
 }
